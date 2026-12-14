@@ -1,0 +1,2 @@
+ALTER TABLE owners
+ADD last_visited DATETIME2 NULL;
