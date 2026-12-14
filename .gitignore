@@ -1,3 +1,19 @@
+# macOS
 .DS_Store
+
+# Environment variables across all directories
 .env
 **/.env
+
+# Java / Maven build artifacts
+target/
+**/target/
+*.class
+*.jar
+*.war
+
+# Local IDE & editor settings
+.vscode/
+**/.vscode/
+.idea/
+**/.idea/
