@@ -37,7 +37,7 @@ public class Owner {
     private Instant lastVisited;
 
     protected Owner() {
-        // Constructor vacío obligatorio para que Hibernate pueda instanciar la clase
+        // Empty constructor for JPA/Hibernate
     }
 
     public Owner(String fullName, String phoneNumber, String email, String notes, Instant lastVisited) {
