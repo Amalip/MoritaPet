@@ -43,8 +43,7 @@ public class PetController {
     }
 
     @GetMapping
-    public List<PetResponse> findByOwner(
-            @RequestParam Long ownerId) {
+    public List<PetResponse> findByOwner(@RequestParam Long ownerId) {
         return petService.findByOwner(ownerId);
     }
 }

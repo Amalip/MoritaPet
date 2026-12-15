@@ -62,12 +62,11 @@ public class Pet {
         }
     }
 
-    public void update(String name, String species, String breed, LocalDate birthDate, Owner owner) {
+    public void update(String name, String species, String breed, LocalDate birthDate) {
         this.name = name;
         this.species = species;
         this.breed = breed;
         this.birthDate = birthDate;
-        this.owner = owner;
     }
 
     public Long getId() {
