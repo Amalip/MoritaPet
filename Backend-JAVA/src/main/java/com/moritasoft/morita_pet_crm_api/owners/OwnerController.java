@@ -37,7 +37,7 @@ public class OwnerController {
     }
 
     @GetMapping(params = "phoneNumber")
-    public OwnerResponse getByPhoneNumber(@RequestParam String phoneNumber) {
+    public OwnerResponse findByPhoneNumber(@RequestParam String phoneNumber) {
         return ownerService.findOwnerByPhoneNumber(phoneNumber);
     }
 

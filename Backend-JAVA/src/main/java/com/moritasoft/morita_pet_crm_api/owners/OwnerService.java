@@ -19,12 +19,7 @@ public class OwnerService {
 
     @Transactional
     public OwnerResponse createFromClinicVisit(CreateOwnerRequest request) {
-        if (ownerRepository.existsByPhoneNumber(request.phoneNumber())) {
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Ya existe un cliente registrado con ese número de teléfono"
-            );
-        }
+        assertPhoneNumberAvailable(request.phoneNumber());
 
         Owner owner = Owner.fromClinicVisit(
             request.fullName(),
@@ -34,16 +29,6 @@ public class OwnerService {
         );
 
         return OwnerResponse.from(ownerRepository.save(owner));
-    }
-
-    @Transactional
-    public OwnerResponse findOrCreateFromWhatsApp(String fullName, String phoneNumber) {
-        Owner owner = ownerRepository.findByPhoneNumber(phoneNumber)
-            .orElseGet(() -> ownerRepository.save(
-                Owner.fromWhatsApp(fullName, phoneNumber)
-            ));
-
-        return OwnerResponse.from(owner);
     }
 
     @Transactional(readOnly = true)
@@ -56,29 +41,16 @@ public class OwnerService {
 
     @Transactional(readOnly = true)
     public OwnerResponse findOwnerByPhoneNumber(String phoneNumber) {
-        Owner owner = ownerRepository.findByPhoneNumber(phoneNumber)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "No se encontró un cliente con el teléfono: " + phoneNumber
-            ));
+        Owner owner = findOwnerByPhoneNumberOrThrow(phoneNumber);
 
         return OwnerResponse.from(owner);
     }
 
     @Transactional
     public OwnerResponse update(Long id, UpdateOwnerRequest request) {
-        Owner owner = ownerRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "No se encontró el cliente con id: " + id
-            ));
+        Owner owner = findOwnerByIdOrThrow(id);
 
-        if (ownerRepository.existsByPhoneNumberAndIdNot(request.phoneNumber(), id)) {
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Ya existe otro cliente registrado con ese número de teléfono"
-            );
-        }
+        assertPhoneNumberAvailable(request.phoneNumber(), id);
 
         owner.update(
             request.fullName(),
@@ -92,13 +64,53 @@ public class OwnerService {
 
     @Transactional
     public OwnerResponse markVisited(Long id) {
-        Owner owner = ownerRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "No se encontró el cliente con id: " + id
-            ));
+        Owner owner = findOwnerByIdOrThrow(id);
 
         owner.markVisited(Instant.now());
         return OwnerResponse.from(owner);
+    }
+
+    public Owner findOwnerByIdOrThrow(Long ownerId) {
+        return ownerRepository.findById(ownerId)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No se encontró el dueño con el ID proporcionado"
+            ));
+    }
+
+    public void assertOwnerExistsById(Long ownerId) {
+        boolean exists = ownerRepository.existsById(ownerId);
+        if (!exists) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No se encontró el dueño con el ID proporcionado"
+            );
+        }
+    }
+
+    private Owner findOwnerByPhoneNumberOrThrow(String phoneNumber) {
+        return ownerRepository.findByPhoneNumber(phoneNumber)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No se encontró un cliente con el teléfono: " + phoneNumber
+            ));
+    }
+
+    private void assertPhoneNumberAvailable(String phoneNumber) {
+        if (ownerRepository.existsByPhoneNumber(phoneNumber)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Ya existe un cliente registrado con ese número de teléfono"
+            );
+        }
+    }
+
+    private void assertPhoneNumberAvailable(String phoneNumber, Long id) {
+        if (ownerRepository.existsByPhoneNumberAndIdNot(phoneNumber, id)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Ya existe otro cliente registrado con ese número de teléfono"
+            );
+        }
     }
 }

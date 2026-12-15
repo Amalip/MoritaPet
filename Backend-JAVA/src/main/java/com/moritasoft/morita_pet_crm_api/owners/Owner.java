@@ -72,7 +72,6 @@ public class Owner {
         this.phoneNumber = phoneNumber;
         this.email = email;
         this.notes = notes;
-        this.lastVisited = Instant.now();
     }
 
     public Long getId() {

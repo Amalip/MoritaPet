@@ -8,7 +8,8 @@ public record OwnerResponse(
     String phoneNumber,
     String email,
     String notes,
-    Instant createdAt
+    Instant createdAt,
+    Instant lastVisited
 ) {
     public static OwnerResponse from(Owner owner) {
         return new OwnerResponse(
@@ -17,7 +18,8 @@ public record OwnerResponse(
             owner.getPhoneNumber(),
             owner.getEmail(),
             owner.getNotes(),
-            owner.getCreatedAt()
+            owner.getCreatedAt(),
+            owner.getLastVisited()
         );
     }
 }
