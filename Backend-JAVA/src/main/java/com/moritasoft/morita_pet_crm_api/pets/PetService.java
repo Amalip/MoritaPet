@@ -1,5 +1,6 @@
 package com.moritasoft.morita_pet_crm_api.pets;
 
+import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,14 +72,14 @@ public class PetService {
         return petRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
-                        "No se encontró la mascota con el ID proporcionado"));
+                        ApiMessages.PET_NOT_FOUND));
     }
 
     private void assertPetNameAvailable(String name, Long ownerId) {
         if (petRepository.existsByNameAndOwnerId(name, ownerId)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Ya existe una mascota registrada con ese nombre para este dueño");
+                    ApiMessages.PET_NAME_CONFLICT);
         }
     }
 
@@ -86,7 +87,7 @@ public class PetService {
         if (petRepository.existsByNameAndOwnerIdAndIdNot(name, ownerId, id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Ya existe una mascota registrada con ese nombre para este dueño");
+                    ApiMessages.PET_NAME_CONFLICT);
         }
     }
 }

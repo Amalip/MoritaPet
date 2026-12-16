@@ -1,5 +1,7 @@
 package com.moritasoft.morita_pet_crm_api.pets;
 
+import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import com.moritasoft.morita_pet_crm_api.utils.RequestSanitizers;
 import java.time.LocalDate;
 
 import jakarta.validation.constraints.NotBlank;
@@ -8,13 +10,24 @@ import jakarta.validation.constraints.Size;
 
 public record UpdatePetRequest(
 
-        @NotBlank(message = "El nombre de la mascota es obligatorio") @Size(max = 100, message = "El nombre de la mascota no puede tener más de 100 caracteres") String name,
+        @NotBlank(message = ApiMessages.PET_NAME_REQUIRED)
+        @Size(max = 100, message = ApiMessages.PET_NAME_TOO_LONG)
+        String name,
 
-        @NotBlank(message = "La especie de la mascota es obligatoria") @Size(max = 50, message = "La especie de la mascota no puede tener más de 50 caracteres") String species,
+        @NotBlank(message = ApiMessages.SPECIES_REQUIRED)
+        @Size(max = 50, message = ApiMessages.SPECIES_TOO_LONG)
+        String species,
 
-        @Size(max = 100, message = "La raza de la mascota no puede tener más de 100 caracteres") String breed,
+        @Size(max = 100, message = ApiMessages.BREED_TOO_LONG)
+        String breed,
 
-        @PastOrPresent(message = "La fecha de nacimiento no puede ser futura") LocalDate birthDate
-
+        @PastOrPresent(message = ApiMessages.BIRTH_DATE_IN_FUTURE)
+        LocalDate birthDate
 ) {
+
+    public UpdatePetRequest {
+        name = RequestSanitizers.strip(name);
+        species = RequestSanitizers.strip(species);
+        breed = RequestSanitizers.strip(breed);
+    }
 }

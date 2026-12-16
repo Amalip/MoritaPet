@@ -12,12 +12,20 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.FetchType;
 
 import com.moritasoft.morita_pet_crm_api.owners.Owner;
 
 @Entity
-@Table(name = "pets")
+@Table(
+    name = "pets",
+    uniqueConstraints = @UniqueConstraint(
+        name = "unique_pet_name_per_owner",
+        columnNames = {"owner_id", "name"}
+    )
+)
+
 public class Pet {
 
     @Id
