@@ -1,15 +1,33 @@
 package com.moritasoft.morita_pet_crm_api.owners;
 
+import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import com.moritasoft.morita_pet_crm_api.utils.RequestSanitizers;
+import com.moritasoft.morita_pet_crm_api.utils.validation.PhoneNumber;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record CreateOwnerRequest(
-                @NotBlank(message = "El nombre completo es obligatorio") @Size(max = 150, message = "El nombre completo no puede tener más de 150 caracteres") String fullName,
+        @NotBlank(message = ApiMessages.OWNER_FULL_NAME_REQUIRED)
+        @Size(max = 150, message = ApiMessages.OWNER_FULL_NAME_TOO_LONG)
+        String fullName,
 
-                @NotBlank(message = "El teléfono es obligatorio") @Size(max = 30, message = "El teléfono no puede tener más de 30 caracteres") String phoneNumber,
+        @PhoneNumber
+        String phoneNumber,
 
-                @Email(message = "El formato del correo no es válido") @Size(max = 150, message = "El correo no puede tener más de 150 caracteres") String email,
+        @Email(message = ApiMessages.EMAIL_INVALID)
+        @Size(max = 150, message = ApiMessages.EMAIL_TOO_LONG)
+        String email,
 
-                @Size(max = 500, message = "Las notas no pueden tener más de 500 caracteres") String notes) {
+        @Size(max = 500, message = ApiMessages.NOTES_TOO_LONG)
+        String notes
+) {
+
+    public CreateOwnerRequest {
+        fullName = RequestSanitizers.strip(fullName);
+        email = RequestSanitizers.strip(email);
+        notes = RequestSanitizers.strip(notes);
+        phoneNumber = RequestSanitizers.sanitizePhoneNumber(phoneNumber);
+    }
 }

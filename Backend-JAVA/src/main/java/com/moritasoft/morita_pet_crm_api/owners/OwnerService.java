@@ -1,5 +1,8 @@
 package com.moritasoft.morita_pet_crm_api.owners;
 
+import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import com.moritasoft.morita_pet_crm_api.utils.RequestSanitizers;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +44,7 @@ public class OwnerService {
 
     @Transactional(readOnly = true)
     public OwnerResponse findOwnerByPhoneNumber(String phoneNumber) {
-        Owner owner = findOwnerByPhoneNumberOrThrow(phoneNumber);
+        Owner owner = findOwnerByPhoneNumberOrThrow(RequestSanitizers.sanitizePhoneNumber(phoneNumber));
 
         return OwnerResponse.from(owner);
     }
@@ -74,7 +77,7 @@ public class OwnerService {
         return ownerRepository.findById(ownerId)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
-                "No se encontró el dueño con el ID proporcionado"
+                ApiMessages.OWNER_NOT_FOUND
             ));
     }
 
@@ -83,7 +86,7 @@ public class OwnerService {
         if (!exists) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
-                "No se encontró el dueño con el ID proporcionado"
+                ApiMessages.OWNER_NOT_FOUND
             );
         }
     }
@@ -92,7 +95,7 @@ public class OwnerService {
         return ownerRepository.findByPhoneNumber(phoneNumber)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
-                "No se encontró un cliente con el teléfono: " + phoneNumber
+                ApiMessages.OWNER_NOT_FOUND_BY_PHONE
             ));
     }
 
@@ -100,7 +103,7 @@ public class OwnerService {
         if (ownerRepository.existsByPhoneNumber(phoneNumber)) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
-                "Ya existe un cliente registrado con ese número de teléfono"
+                ApiMessages.OWNER_PHONE_CONFLICT
             );
         }
     }
@@ -109,7 +112,7 @@ public class OwnerService {
         if (ownerRepository.existsByPhoneNumberAndIdNot(phoneNumber, id)) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
-                "Ya existe otro cliente registrado con ese número de teléfono"
+                ApiMessages.OWNER_PHONE_CONFLICT_ON_UPDATE
             );
         }
     }
