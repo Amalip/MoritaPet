@@ -25,7 +25,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
-public class OwnerServiceTest {
+class OwnerServiceTest {
 
     @Mock
     private OwnerRepository ownerRepository;
@@ -38,9 +38,9 @@ public class OwnerServiceTest {
     private static final String FULL_NAME = "Amalip";
     private static final String FULL_NAME_UPDATED = FULL_NAME + " UPDATED";
     private static final String PHONE_NUMBER = "+1234567890";
+    private static final String UNSANITIZED_PHONE_NUMBER = "+ 123-456-7890 ";
     private static final String EMAIL = "amalip@example.com";
     private static final String NOTES = "Some notes";
-    private static final Instant CREATED_AT = Instant.parse("2026-01-10T10:00:00Z");
     private static final Instant LAST_VISITED = Instant.parse("2026-02-15T15:30:00Z");
 
     @Test
@@ -108,7 +108,7 @@ public class OwnerServiceTest {
         List<OwnerResponse> response = ownerService.findAll();
 
         // THEN
-        assertThat(response).hasSize(0);
+        assertThat(response).isEmpty();
 
         verify(ownerRepository).findAll();
     }
@@ -121,6 +121,21 @@ public class OwnerServiceTest {
 
         // WHEN
         OwnerResponse response = ownerService.findOwnerByPhoneNumber(PHONE_NUMBER);
+
+        // THEN
+        assertThat(response.id()).isEqualTo(foundOwner.getId());
+
+        verify(ownerRepository).findByPhoneNumber(PHONE_NUMBER);
+    }
+
+    @Test
+    void findOwnerByPhoneNumber_shouldReturnOwner_whenPhoneIsNotSanitized() {
+        // GIVEN
+        Owner foundOwner = buildOwner();
+        when(ownerRepository.findByPhoneNumber(PHONE_NUMBER)).thenReturn(Optional.of(foundOwner));
+
+        // WHEN
+        OwnerResponse response = ownerService.findOwnerByPhoneNumber(UNSANITIZED_PHONE_NUMBER);
 
         // THEN
         assertThat(response.id()).isEqualTo(foundOwner.getId());
@@ -179,6 +194,7 @@ public class OwnerServiceTest {
                 });
 
         verify(ownerRepository).findById(NON_EXISTENT_OWNER_ID);
+        verify(ownerRepository, never()).existsByPhoneNumberAndIdNot(any(), any());
     }
 
     @Test
@@ -258,6 +274,37 @@ public class OwnerServiceTest {
         verify(ownerRepository).existsById(NON_EXISTENT_OWNER_ID);
     }
 
+    @Test
+    void findOwnerByIdOrThrow_shouldReturnOwner() {
+        // GIVEN
+        Owner owner = buildOwner();
+        when(ownerRepository.findById(OWNER_ID)).thenReturn(Optional.of(owner));
+
+        // WHEN
+        Owner response = ownerService.findOwnerByIdOrThrow(OWNER_ID);
+
+        // THEN
+        assertThat(response.getId()).isEqualTo(owner.getId());
+
+        verify(ownerRepository).findById(OWNER_ID);
+    }
+
+    @Test
+    void findOwnerByIdOrThrow_shouldThrow() {
+        // GIVEN
+        when(ownerRepository.findById(NON_EXISTENT_OWNER_ID)).thenReturn(Optional.empty());
+
+        // WHEN & THEN
+        assertThatThrownBy(() -> ownerService.findOwnerByIdOrThrow(NON_EXISTENT_OWNER_ID))
+                .isInstanceOf(ResponseStatusException.class).satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(rse.getReason()).isEqualTo(ApiMessages.OWNER_NOT_FOUND);
+                });
+
+        verify(ownerRepository).findById(NON_EXISTENT_OWNER_ID);
+    }
+
     // #region BUILDERS
 
     private CreateOwnerRequest buildCreateOwnerRequest() {
@@ -273,10 +320,6 @@ public class OwnerServiceTest {
         ReflectionTestUtils.setField(owner, "id", OWNER_ID);
 
         return owner;
-    }
-
-    private OwnerResponse builOwnerResponse() {
-        return new OwnerResponse(OWNER_ID, FULL_NAME, PHONE_NUMBER, EMAIL, NOTES, CREATED_AT, LAST_VISITED);
     }
 
     private UpdateOwnerRequest buildUpdateOwnerRequest() {
