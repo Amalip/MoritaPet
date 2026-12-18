@@ -43,9 +43,8 @@ public class OwnerController {
 
     @PutMapping("/{id}")
     public OwnerResponse update(
-        @PathVariable Long id,
-        @Valid @RequestBody UpdateOwnerRequest request
-    ) {
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateOwnerRequest request) {
         return ownerService.update(id, request);
     }
 
