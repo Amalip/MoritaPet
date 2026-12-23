@@ -71,9 +71,9 @@ public class PetService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<PetResponse> findAllByCompanyId(Long companyId, Pageable pageable) {
+    public PagedResponse<PetResponse> findAll(Long companyId, Pageable pageable) {
         Page<PetResponse> page = petRepository
-            .findAllByCompanyId(companyId, pageable)
+            .findAllByOwnerCompanyId(companyId, pageable)
             .map(PetResponse::from);
 
         return PagedResponse.from(page);

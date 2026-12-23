@@ -18,19 +18,31 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.moritasoft.morita_pet_crm_api.TestFixtures;
 import com.moritasoft.morita_pet_crm_api.owners.OwnerService;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
 
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.BIRTH_DATE;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.BREED;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.COMPANY_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.NON_EXISTENT_OWNER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.NON_EXISTENT_PET_ID;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.OWNER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_NUMBER;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_SIZE;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_TOTAL_ELEMENTS;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_TOTAL_PAGES;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.PET_ID;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.PET_NAME;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PET_NAME_UPDATED;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.SPECIES;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,10 +56,6 @@ class PetServiceTest {
 
     @InjectMocks
     private PetService petService;
-
-    private static final Long NON_EXISTENT_PET_ID = 999L;
-    private static final Long NON_EXISTENT_OWNER_ID = 999L;
-    private static final String UPDATE_PET_NAME = "Maya";
 
     @Nested
     class CreateTests {
@@ -127,7 +135,8 @@ class PetServiceTest {
 
             when(petRepository.findByOwnerCompanyIdAndId(COMPANY_ID, PET_ID))
                     .thenReturn(Optional.of(TestFixtures.pet()));
-            when(petRepository.existsByOwnerIdAndNameAndIdNot(OWNER_ID, UPDATE_PET_NAME, PET_ID)).thenReturn(false);
+            when(petRepository.existsByOwnerIdAndNameAndIdNot(
+                    OWNER_ID, PET_NAME_UPDATED, PET_ID)).thenReturn(false);
 
             // WHEN
             PetResponse response = petService.update(COMPANY_ID, PET_ID, request);
@@ -136,7 +145,8 @@ class PetServiceTest {
             assertThat(response.name()).isEqualTo(request.name());
 
             verify(petRepository).findByOwnerCompanyIdAndId(COMPANY_ID, PET_ID);
-            verify(petRepository).existsByOwnerIdAndNameAndIdNot(OWNER_ID, UPDATE_PET_NAME, PET_ID);
+            verify(petRepository).existsByOwnerIdAndNameAndIdNot(
+                    OWNER_ID, PET_NAME_UPDATED, PET_ID);
         }
 
         @Test
@@ -167,7 +177,8 @@ class PetServiceTest {
             Pet existingPet = TestFixtures.pet();
 
             when(petRepository.findByOwnerCompanyIdAndId(COMPANY_ID, PET_ID)).thenReturn(Optional.of(existingPet));
-            when(petRepository.existsByOwnerIdAndNameAndIdNot(OWNER_ID, UPDATE_PET_NAME, PET_ID)).thenReturn(true);
+            when(petRepository.existsByOwnerIdAndNameAndIdNot(
+                    OWNER_ID, PET_NAME_UPDATED, PET_ID)).thenReturn(true);
 
             // WHEN & THEN
             assertThatThrownBy(() -> petService.update(COMPANY_ID, PET_ID, request))
@@ -180,7 +191,8 @@ class PetServiceTest {
 
             assertThat(existingPet.getName()).isEqualTo(PET_NAME);
             verify(petRepository).findByOwnerCompanyIdAndId(COMPANY_ID, PET_ID);
-            verify(petRepository).existsByOwnerIdAndNameAndIdNot(OWNER_ID, UPDATE_PET_NAME, PET_ID);
+            verify(petRepository).existsByOwnerIdAndNameAndIdNot(
+                    OWNER_ID, PET_NAME_UPDATED, PET_ID);
         }
     }
 
@@ -223,44 +235,64 @@ class PetServiceTest {
         @Test
         void findByOwner_shouldReturnListOfPets() {
             // GIVEN
-            when(petRepository.findByOwnerCompanyIdAndOwnerId(COMPANY_ID, OWNER_ID))
-                    .thenReturn(List.of(TestFixtures.pet()));
+            Pageable pageable = PageRequest.of(PAGE_NUMBER, PAGE_SIZE);
+            Page<Pet> page = new PageImpl<>(
+                    List.of(TestFixtures.pet()), pageable, PAGE_TOTAL_ELEMENTS);
+            when(petRepository.findByOwnerCompanyIdAndOwnerId(COMPANY_ID, OWNER_ID, pageable))
+                    .thenReturn(page);
 
             // WHEN
-            List<PetResponse> response = petService.findByOwner(COMPANY_ID, OWNER_ID);
+            PagedResponse<PetResponse> response =
+                    petService.findByOwner(COMPANY_ID, OWNER_ID, pageable);
 
             // THEN
-            assertThat(response).hasSize(1);
-            assertThat(response.getFirst().id()).isEqualTo(PET_ID);
+            assertThat(response.content()).hasSize(PAGE_TOTAL_ELEMENTS);
+            assertThat(response.content().getFirst().id()).isEqualTo(PET_ID);
+            assertThat(response.page()).isEqualTo(PAGE_NUMBER);
+            assertThat(response.size()).isEqualTo(PAGE_SIZE);
+            assertThat(response.totalElements()).isEqualTo(PAGE_TOTAL_ELEMENTS);
+            assertThat(response.totalPages()).isEqualTo(PAGE_TOTAL_PAGES);
+            assertThat(response.first()).isTrue();
+            assertThat(response.last()).isTrue();
 
             verify(ownerService).assertExists(COMPANY_ID, OWNER_ID);
-            verify(petRepository).findByOwnerCompanyIdAndOwnerId(COMPANY_ID, OWNER_ID);
+            verify(petRepository).findByOwnerCompanyIdAndOwnerId(COMPANY_ID, OWNER_ID, pageable);
         }
 
         @Test
         void findByOwner_shouldReturnEmptyList() {
             // GIVEN
-            when(petRepository.findByOwnerCompanyIdAndOwnerId(COMPANY_ID, OWNER_ID))
-                    .thenReturn(List.of());
+            Pageable pageable = PageRequest.of(PAGE_NUMBER, PAGE_SIZE);
+            when(petRepository.findByOwnerCompanyIdAndOwnerId(COMPANY_ID, OWNER_ID, pageable))
+                    .thenReturn(Page.empty(pageable));
 
             // WHEN
-            List<PetResponse> response = petService.findByOwner(COMPANY_ID, OWNER_ID);
+            PagedResponse<PetResponse> response =
+                    petService.findByOwner(COMPANY_ID, OWNER_ID, pageable);
 
             // THEN
-            assertThat(response).isEmpty();
+            assertThat(response.content()).isEmpty();
+            assertThat(response.page()).isEqualTo(PAGE_NUMBER);
+            assertThat(response.size()).isEqualTo(PAGE_SIZE);
+            assertThat(response.totalElements()).isZero();
+            assertThat(response.totalPages()).isZero();
+            assertThat(response.first()).isTrue();
+            assertThat(response.last()).isTrue();
 
             verify(ownerService).assertExists(COMPANY_ID, OWNER_ID);
-            verify(petRepository).findByOwnerCompanyIdAndOwnerId(COMPANY_ID, OWNER_ID);
+            verify(petRepository).findByOwnerCompanyIdAndOwnerId(COMPANY_ID, OWNER_ID, pageable);
         }
 
         @Test
         void findByOwner_shouldThrow_whenOwnerIsNotFound() {
             // GIVEN
+            Pageable pageable = PageRequest.of(PAGE_NUMBER, PAGE_SIZE);
             doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND))
                     .when(ownerService).assertExists(COMPANY_ID, NON_EXISTENT_OWNER_ID);
 
             // WHEN & THEN
-            assertThatThrownBy(() -> petService.findByOwner(COMPANY_ID, NON_EXISTENT_OWNER_ID))
+            assertThatThrownBy(() ->
+                    petService.findByOwner(COMPANY_ID, NON_EXISTENT_OWNER_ID, pageable))
                     .isInstanceOf(ResponseStatusException.class)
                     .satisfies(ex -> {
                         ResponseStatusException rse = (ResponseStatusException) ex;
@@ -269,7 +301,53 @@ class PetServiceTest {
                     });
 
             verify(ownerService).assertExists(COMPANY_ID, NON_EXISTENT_OWNER_ID);
-            verify(petRepository, never()).findByOwnerCompanyIdAndOwnerId(any(), any());
+            verify(petRepository, never()).findByOwnerCompanyIdAndOwnerId(any(), any(), any());
+        }
+
+        @Test
+        void findAll_shouldReturnPetsList() {
+            // GIVEN
+            Pageable pageable = PageRequest.of(PAGE_NUMBER, PAGE_SIZE);
+            Page<Pet> page = new PageImpl<>(
+                    List.of(TestFixtures.pet()), pageable, PAGE_TOTAL_ELEMENTS);
+            when(petRepository.findAllByOwnerCompanyId(COMPANY_ID, pageable)).thenReturn(page);
+
+            // WHEN
+            PagedResponse<PetResponse> response = petService.findAll(COMPANY_ID, pageable);
+
+            // THEN
+            assertThat(response.content()).hasSize(PAGE_TOTAL_ELEMENTS);
+            assertThat(response.content().getFirst().id()).isEqualTo(PET_ID);
+            assertThat(response.page()).isEqualTo(PAGE_NUMBER);
+            assertThat(response.size()).isEqualTo(PAGE_SIZE);
+            assertThat(response.totalElements()).isEqualTo(PAGE_TOTAL_ELEMENTS);
+            assertThat(response.totalPages()).isEqualTo(PAGE_TOTAL_PAGES);
+            assertThat(response.first()).isTrue();
+            assertThat(response.last()).isTrue();
+
+            verify(petRepository).findAllByOwnerCompanyId(COMPANY_ID, pageable);
+        }
+
+        @Test
+        void findAll_shouldReturnEmptyPetsList() {
+            // GIVEN
+            Pageable pageable = PageRequest.of(PAGE_NUMBER, PAGE_SIZE);
+            when(petRepository.findAllByOwnerCompanyId(COMPANY_ID, pageable))
+                    .thenReturn(Page.empty(pageable));
+
+            // WHEN
+            PagedResponse<PetResponse> response = petService.findAll(COMPANY_ID, pageable);
+
+            // THEN
+            assertThat(response.content()).isEmpty();
+            assertThat(response.page()).isEqualTo(PAGE_NUMBER);
+            assertThat(response.size()).isEqualTo(PAGE_SIZE);
+            assertThat(response.totalElements()).isZero();
+            assertThat(response.totalPages()).isZero();
+            assertThat(response.first()).isTrue();
+            assertThat(response.last()).isTrue();
+
+            verify(petRepository).findAllByOwnerCompanyId(COMPANY_ID, pageable);
         }
     }
 
@@ -278,7 +356,7 @@ class PetServiceTest {
     }
 
     private UpdatePetRequest buildUpdatePetRequest() {
-        return new UpdatePetRequest(UPDATE_PET_NAME, SPECIES, BREED, BIRTH_DATE);
+        return new UpdatePetRequest(PET_NAME_UPDATED, SPECIES, BREED, BIRTH_DATE);
     }
 
 }

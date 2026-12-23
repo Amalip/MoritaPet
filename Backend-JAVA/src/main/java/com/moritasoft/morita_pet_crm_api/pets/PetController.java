@@ -55,7 +55,7 @@ public class PetController {
         return petService.findById(user.companyId(), id);
     }
 
-    @GetMapping
+    @GetMapping(params = "ownerId")
     public PagedResponse<PetResponse> findByOwner(
             @AuthenticationPrincipal AuthenticatedUser user,
             @RequestParam Long ownerId,
@@ -64,10 +64,9 @@ public class PetController {
     }
 
     @GetMapping
-    public PagedResponse<PetResponse> findAllByCompanyId(
+    public PagedResponse<PetResponse> findAll(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @RequestParam Long ownerId,
             @PageableDefault(size = 25, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return petService.findAllByCompanyId(user.companyId(), pageable);
+        return petService.findAll(user.companyId(), pageable);
     }
 }

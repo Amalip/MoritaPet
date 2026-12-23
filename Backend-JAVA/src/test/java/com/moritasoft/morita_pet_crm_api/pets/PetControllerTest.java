@@ -4,9 +4,18 @@ import static com.moritasoft.morita_pet_crm_api.auth.TestSecurityUtils.authentic
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.BIRTH_DATE;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.BREED;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.COMPANY_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.CREATED_AT_PROPERTY;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.NON_EXISTENT_OWNER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.NON_EXISTENT_PET_ID;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.OWNER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_NUMBER;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_SIZE;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_TOTAL_ELEMENTS;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_TOTAL_PAGES;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.PET_ID;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.PET_NAME;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PET_NAME_UPDATED;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PET_CREATED_AT;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.SPECIES;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -20,7 +29,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -28,6 +36,11 @@ import org.junit.jupiter.api.Nested;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -37,6 +50,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.moritasoft.morita_pet_crm_api.auth.JwtService;
 import com.moritasoft.morita_pet_crm_api.auth.SecurityConfig;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
 
 @WebMvcTest(controllers = PetController.class)
 @Import(SecurityConfig.class)
@@ -53,10 +67,9 @@ class PetControllerTest {
 
     private static final String BASE_URL = "/api/v1/pets";
 
-    private static final Long NON_EXISTENT_PET_ID = 999L;
-    private static final Long NON_EXISTENT_OWNER_ID = 999L;
-    private static final String UPDATE_PET_NAME = "Maya";
-    private static final Instant CREATED_AT = Instant.parse("2026-12-21T11:30:00Z");
+    private static final Pageable EXPECTED_PAGEABLE =
+            PageRequest.of(PAGE_NUMBER, PAGE_SIZE,
+                    Sort.by(Sort.Direction.DESC, CREATED_AT_PROPERTY));
 
     @Nested
     class SecurityTests {
@@ -99,7 +112,7 @@ class PetControllerTest {
                     .andExpect(jsonPath("$.species").value(SPECIES))
                     .andExpect(jsonPath("$.breed").value(BREED))
                     .andExpect(jsonPath("$.birthDate").value(BIRTH_DATE.toString()))
-                    .andExpect(jsonPath("$.createdAt").value(CREATED_AT.toString()));
+                    .andExpect(jsonPath("$.createdAt").value(PET_CREATED_AT.toString()));
 
             verify(petService).create(COMPANY_ID, buildCreatePetRequest(OWNER_ID, PET_NAME));
         }
@@ -170,8 +183,8 @@ class PetControllerTest {
         @Test
         void update_shouldReturn200_whenRequestIsValid() throws Exception {
             // GIVEN
-            PetResponse fakeResponse = buildPetResponse(UPDATE_PET_NAME);
-            String requestBody = buildFakeUpdatePetRequest(UPDATE_PET_NAME);
+            PetResponse fakeResponse = buildPetResponse(PET_NAME_UPDATED);
+            String requestBody = buildFakeUpdatePetRequest(PET_NAME_UPDATED);
 
             when(petService.update(anyLong(), anyLong(), any(UpdatePetRequest.class))).thenReturn(fakeResponse);
 
@@ -184,13 +197,13 @@ class PetControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value(PET_ID))
                     .andExpect(jsonPath("$.ownerId").value(OWNER_ID))
-                    .andExpect(jsonPath("$.name").value(UPDATE_PET_NAME))
+                    .andExpect(jsonPath("$.name").value(PET_NAME_UPDATED))
                     .andExpect(jsonPath("$.species").value(SPECIES))
                     .andExpect(jsonPath("$.breed").value(BREED))
                     .andExpect(jsonPath("$.birthDate").value(BIRTH_DATE.toString()))
-                    .andExpect(jsonPath("$.createdAt").value(CREATED_AT.toString()));
+                    .andExpect(jsonPath("$.createdAt").value(PET_CREATED_AT.toString()));
 
-            verify(petService).update(COMPANY_ID, PET_ID, buildUpdatePetRequest(UPDATE_PET_NAME));
+            verify(petService).update(COMPANY_ID, PET_ID, buildUpdatePetRequest(PET_NAME_UPDATED));
         }
 
         @Test
@@ -292,7 +305,10 @@ class PetControllerTest {
         @Test
         void findByOwner_shouldReturn200_withNonEmptyList() throws Exception {
             // GIVEN
-            when(petService.findByOwner(COMPANY_ID, OWNER_ID)).thenReturn(List.of(buildPetResponse(PET_NAME)));
+            when(petService.findByOwner(COMPANY_ID, OWNER_ID, EXPECTED_PAGEABLE))
+                    .thenReturn(PagedResponse.from(
+                            new PageImpl<>(List.of(buildPetResponse(PET_NAME)),
+                                    EXPECTED_PAGEABLE, PAGE_TOTAL_ELEMENTS)));
 
             // WHEN & THEN
             mockMvc.perform(get(BASE_URL)
@@ -301,18 +317,25 @@ class PetControllerTest {
                     .accept(MediaType.APPLICATION_JSON))
                     .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$").isArray())
-                    .andExpect(jsonPath("$.length()").value(1))
-                    .andExpect(jsonPath("$[0].id").value(PET_ID))
-                    .andExpect(jsonPath("$[0].ownerId").value(OWNER_ID));
+                    .andExpect(jsonPath("$.content").isArray())
+                    .andExpect(jsonPath("$.content.length()").value(PAGE_TOTAL_ELEMENTS))
+                    .andExpect(jsonPath("$.content[0].id").value(PET_ID))
+                    .andExpect(jsonPath("$.content[0].ownerId").value(OWNER_ID))
+                    .andExpect(jsonPath("$.page").value(PAGE_NUMBER))
+                    .andExpect(jsonPath("$.size").value(PAGE_SIZE))
+                    .andExpect(jsonPath("$.totalElements").value(PAGE_TOTAL_ELEMENTS))
+                    .andExpect(jsonPath("$.totalPages").value(PAGE_TOTAL_PAGES))
+                    .andExpect(jsonPath("$.first").value(true))
+                    .andExpect(jsonPath("$.last").value(true));
 
-            verify(petService).findByOwner(COMPANY_ID, OWNER_ID);
+            verify(petService).findByOwner(COMPANY_ID, OWNER_ID, EXPECTED_PAGEABLE);
         }
 
         @Test
         void findByOwner_shouldReturn200_butEmptyList() throws Exception {
             // GIVEN
-            when(petService.findByOwner(COMPANY_ID, OWNER_ID)).thenReturn(List.of());
+            when(petService.findByOwner(COMPANY_ID, OWNER_ID, EXPECTED_PAGEABLE))
+                    .thenReturn(PagedResponse.from(Page.empty(EXPECTED_PAGEABLE)));
 
             // WHEN & THEN
             mockMvc.perform(get(BASE_URL)
@@ -321,28 +344,22 @@ class PetControllerTest {
                     .accept(MediaType.APPLICATION_JSON))
                     .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$").isArray())
-                    .andExpect(jsonPath("$.length()").value(0));
+                    .andExpect(jsonPath("$.content").isArray())
+                    .andExpect(jsonPath("$.content.length()").value(0))
+                    .andExpect(jsonPath("$.page").value(PAGE_NUMBER))
+                    .andExpect(jsonPath("$.size").value(PAGE_SIZE))
+                    .andExpect(jsonPath("$.totalElements").value(0))
+                    .andExpect(jsonPath("$.totalPages").value(0))
+                    .andExpect(jsonPath("$.first").value(true))
+                    .andExpect(jsonPath("$.last").value(true));
 
-            verify(petService).findByOwner(COMPANY_ID, OWNER_ID);
-        }
-
-        @Test
-        void findByOwner_shouldReturn400_whenOwnerIdIsMissing() throws Exception {
-            // WHEN & THEN
-            mockMvc.perform(get(BASE_URL)
-                    .with(authenticatedUser(COMPANY_ID))
-                    .accept(MediaType.APPLICATION_JSON))
-                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(status().isBadRequest());
-
-            verifyNoInteractions(petService);
+            verify(petService).findByOwner(COMPANY_ID, OWNER_ID, EXPECTED_PAGEABLE);
         }
 
         @Test
         void findByOwner_shouldReturn404() throws Exception {
             // GIVEN
-            when(petService.findByOwner(COMPANY_ID, NON_EXISTENT_OWNER_ID))
+            when(petService.findByOwner(COMPANY_ID, NON_EXISTENT_OWNER_ID, EXPECTED_PAGEABLE))
                     .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND));
 
             // WHEN & THEN
@@ -354,7 +371,60 @@ class PetControllerTest {
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_NOT_FOUND));
 
-            verify(petService).findByOwner(COMPANY_ID, NON_EXISTENT_OWNER_ID);
+            verify(petService).findByOwner(
+                    COMPANY_ID, NON_EXISTENT_OWNER_ID, EXPECTED_PAGEABLE);
+        }
+
+        @Test
+        void findAll_shouldReturn200_withNonEmptyList() throws Exception {
+            // GIVEN
+            when(petService.findAll(COMPANY_ID, EXPECTED_PAGEABLE))
+                    .thenReturn(PagedResponse.from(
+                            new PageImpl<>(List.of(buildPetResponse(PET_NAME)),
+                                    EXPECTED_PAGEABLE, PAGE_TOTAL_ELEMENTS)));
+
+            // WHEN & THEN
+            mockMvc.perform(get(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content").isArray())
+                    .andExpect(jsonPath("$.content.length()").value(PAGE_TOTAL_ELEMENTS))
+                    .andExpect(jsonPath("$.content[0].id").value(PET_ID))
+                    .andExpect(jsonPath("$.content[0].ownerId").value(OWNER_ID))
+                    .andExpect(jsonPath("$.page").value(PAGE_NUMBER))
+                    .andExpect(jsonPath("$.size").value(PAGE_SIZE))
+                    .andExpect(jsonPath("$.totalElements").value(PAGE_TOTAL_ELEMENTS))
+                    .andExpect(jsonPath("$.totalPages").value(PAGE_TOTAL_PAGES))
+                    .andExpect(jsonPath("$.first").value(true))
+                    .andExpect(jsonPath("$.last").value(true));
+
+            verify(petService).findAll(COMPANY_ID, EXPECTED_PAGEABLE);
+        }
+
+        @Test
+        void findAll_shouldReturn200_withEmptyList() throws Exception {
+            // GIVEN
+            when(petService.findAll(COMPANY_ID, EXPECTED_PAGEABLE))
+                    .thenReturn(PagedResponse.from(Page.empty(EXPECTED_PAGEABLE)));
+
+            // WHEN & THEN
+            mockMvc.perform(get(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content").isArray())
+                    .andExpect(jsonPath("$.content.length()").value(0))
+                    .andExpect(jsonPath("$.page").value(PAGE_NUMBER))
+                    .andExpect(jsonPath("$.size").value(PAGE_SIZE))
+                    .andExpect(jsonPath("$.totalElements").value(0))
+                    .andExpect(jsonPath("$.totalPages").value(0))
+                    .andExpect(jsonPath("$.first").value(true))
+                    .andExpect(jsonPath("$.last").value(true));
+
+            verify(petService).findAll(COMPANY_ID, EXPECTED_PAGEABLE);
         }
 
     }
@@ -368,7 +438,8 @@ class PetControllerTest {
     }
 
     private PetResponse buildPetResponse(String petName) {
-        return new PetResponse(PET_ID, OWNER_ID, petName, SPECIES, BREED, BIRTH_DATE, CREATED_AT);
+        return new PetResponse(PET_ID, OWNER_ID, petName, SPECIES, BREED, BIRTH_DATE,
+                PET_CREATED_AT);
     }
 
     private String buildFakeCreatePetRequest(Long ownerId, String petName) {

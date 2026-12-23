@@ -17,6 +17,12 @@ public final class TestFixtures {
     public static final Long OWNER_ID = 1L;
     public static final Long PET_ID = 10L;
     public static final Long USER_ID = 10L;
+    public static final Long NON_EXISTENT_OWNER_ID = 999L;
+    public static final Long NON_EXISTENT_PET_ID = 999L;
+    public static final int PAGE_NUMBER = 0;
+    public static final int PAGE_SIZE = 25;
+    public static final int PAGE_TOTAL_ELEMENTS = 1;
+    public static final int PAGE_TOTAL_PAGES = 1;
 
     public static final String COMPANY_NAME = "Morita Pet";
     public static final String COMPANY_SLUG = "morita-pet";
@@ -24,11 +30,13 @@ public final class TestFixtures {
     public static final String PRIMARY_COLOR = "#1E293B";
     public static final String SECONDARY_COLOR = "#38BDF8";
     public static final String OWNER_FULL_NAME = "Amalip";
+    public static final String OWNER_FULL_NAME_UPDATED = OWNER_FULL_NAME + " UPDATED";
     public static final String PHONE_NUMBER = "+1234567890";
     public static final String EMAIL = "amalip@example.com";
     public static final String NOTES = "Some notes";
     public static final Instant LAST_VISITED = Instant.parse("2026-02-15T15:30:00Z");
     public static final String PET_NAME = "Morita";
+    public static final String PET_NAME_UPDATED = "Maya";
     public static final String SPECIES = "Dog";
     public static final String BREED = "Yorkie";
     public static final LocalDate BIRTH_DATE = LocalDate.parse("2026-05-22");
@@ -37,6 +45,10 @@ public final class TestFixtures {
     public static final String HASHED_PASSWORD = "$2a$10$hashedPassword";
     public static final String RAW_PASSWORD = "admin123";
     public static final long JWT_EXPIRATION_MS = 28_800_000L;
+    public static final String CREATED_AT_PROPERTY = "createdAt";
+    public static final Instant OWNER_CREATED_AT = Instant.parse("2026-01-10T10:00:00Z");
+    public static final Instant PET_CREATED_AT = Instant.parse("2026-12-21T11:30:00Z");
+    public static final Instant USER_CREATED_AT = Instant.parse("2026-01-10T10:00:00Z");
 
     private TestFixtures() {
     }
@@ -74,6 +86,7 @@ public final class TestFixtures {
                 NOTES,
                 LAST_VISITED);
         ReflectionTestUtils.setField(owner, "id", id);
+        ReflectionTestUtils.setField(owner, CREATED_AT_PROPERTY, OWNER_CREATED_AT);
         return owner;
     }
 
@@ -84,6 +97,7 @@ public final class TestFixtures {
     public static Pet pet(Long id, Owner owner) {
         Pet pet = new Pet(PET_NAME, SPECIES, BREED, BIRTH_DATE, owner);
         ReflectionTestUtils.setField(pet, "id", id);
+        ReflectionTestUtils.setField(pet, CREATED_AT_PROPERTY, PET_CREATED_AT);
         return pet;
     }
 
@@ -100,6 +114,7 @@ public final class TestFixtures {
                 Role.ADMIN,
                 active);
         ReflectionTestUtils.setField(user, "id", id);
+        ReflectionTestUtils.setField(user, CREATED_AT_PROPERTY, USER_CREATED_AT);
         return user;
     }
 }

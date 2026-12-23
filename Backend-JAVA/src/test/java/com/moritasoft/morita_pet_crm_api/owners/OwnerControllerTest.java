@@ -2,11 +2,19 @@ package com.moritasoft.morita_pet_crm_api.owners;
 
 import static com.moritasoft.morita_pet_crm_api.auth.TestSecurityUtils.authenticatedUser;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.COMPANY_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.CREATED_AT_PROPERTY;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.EMAIL;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.LAST_VISITED;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.NOTES;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.NON_EXISTENT_OWNER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.OWNER_CREATED_AT;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.OWNER_FULL_NAME;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.OWNER_FULL_NAME_UPDATED;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.OWNER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_NUMBER;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_SIZE;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_TOTAL_ELEMENTS;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PAGE_TOTAL_PAGES;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.PHONE_NUMBER;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -22,7 +30,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -30,6 +37,11 @@ import org.junit.jupiter.api.Nested;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -39,6 +51,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.moritasoft.morita_pet_crm_api.auth.JwtService;
 import com.moritasoft.morita_pet_crm_api.auth.SecurityConfig;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
 
 @WebMvcTest(controllers = OwnerController.class)
 @Import(SecurityConfig.class)
@@ -55,9 +68,9 @@ class OwnerControllerTest {
 
     private static final String BASE_URL = "/api/v1/owners";
 
-    private static final Long NON_EXISTENT_OWNER_ID = 999L;
-    private static final String FULL_NAME_UPDATED = OWNER_FULL_NAME + " UPDATED";
-    private static final Instant CREATED_AT = Instant.parse("2026-01-10T10:00:00Z");
+    private static final Pageable EXPECTED_PAGEABLE =
+            PageRequest.of(PAGE_NUMBER, PAGE_SIZE,
+                    Sort.by(Sort.Direction.DESC, CREATED_AT_PROPERTY));
 
     @Nested
     class SecurityTests {
@@ -100,7 +113,7 @@ class OwnerControllerTest {
                     .andExpect(jsonPath("$.phoneNumber").value(PHONE_NUMBER))
                     .andExpect(jsonPath("$.email").value(EMAIL))
                     .andExpect(jsonPath("$.notes").value(NOTES))
-                    .andExpect(jsonPath("$.createdAt").value(CREATED_AT.toString()))
+                    .andExpect(jsonPath("$.createdAt").value(OWNER_CREATED_AT.toString()))
                     .andExpect(jsonPath("$.lastVisited").value(LAST_VISITED.toString()));
 
             verify(ownerService).createFromClinicVisit(
@@ -158,7 +171,10 @@ class OwnerControllerTest {
             // GIVEN
             OwnerResponse fakeOwner = buildFakeOwnerResponse();
 
-            when(ownerService.findAll(COMPANY_ID)).thenReturn(List.of(fakeOwner));
+            when(ownerService.findAll(COMPANY_ID, EXPECTED_PAGEABLE))
+                    .thenReturn(PagedResponse.from(
+                            new PageImpl<>(List.of(fakeOwner), EXPECTED_PAGEABLE,
+                                    PAGE_TOTAL_ELEMENTS)));
 
             // WHEN & THEN
             mockMvc.perform(get(BASE_URL)
@@ -166,23 +182,31 @@ class OwnerControllerTest {
                     .accept(MediaType.APPLICATION_JSON))
                     .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$").isArray())
-                    .andExpect(jsonPath("$.length()").value(1))
-                    .andExpect(jsonPath("$[0].id").value(OWNER_ID))
-                    .andExpect(jsonPath("$[0].fullName").value(OWNER_FULL_NAME))
-                    .andExpect(jsonPath("$[0].phoneNumber").value(PHONE_NUMBER))
-                    .andExpect(jsonPath("$[0].email").value(EMAIL))
-                    .andExpect(jsonPath("$[0].notes").value(NOTES))
-                    .andExpect(jsonPath("$[0].createdAt").value(CREATED_AT.toString()))
-                    .andExpect(jsonPath("$[0].lastVisited").value(LAST_VISITED.toString()));
+                    .andExpect(jsonPath("$.content").isArray())
+                    .andExpect(jsonPath("$.content.length()").value(PAGE_TOTAL_ELEMENTS))
+                    .andExpect(jsonPath("$.content[0].id").value(OWNER_ID))
+                    .andExpect(jsonPath("$.content[0].fullName").value(OWNER_FULL_NAME))
+                    .andExpect(jsonPath("$.content[0].phoneNumber").value(PHONE_NUMBER))
+                    .andExpect(jsonPath("$.content[0].email").value(EMAIL))
+                    .andExpect(jsonPath("$.content[0].notes").value(NOTES))
+                    .andExpect(jsonPath("$.content[0].createdAt").value(OWNER_CREATED_AT.toString()))
+                    .andExpect(jsonPath("$.content[0].lastVisited").value(LAST_VISITED.toString()))
+                    .andExpect(jsonPath("$.page").value(PAGE_NUMBER))
+                    .andExpect(jsonPath("$.size").value(PAGE_SIZE))
+                    .andExpect(jsonPath("$.totalElements").value(PAGE_TOTAL_ELEMENTS))
+                    .andExpect(jsonPath("$.totalPages").value(PAGE_TOTAL_PAGES))
+                    .andExpect(jsonPath("$.first").value(true))
+                    .andExpect(jsonPath("$.last").value(true));
 
-            verify(ownerService).findAll(COMPANY_ID);
+            verify(ownerService).findAll(COMPANY_ID, EXPECTED_PAGEABLE);
         }
 
         @Test
         void findAll_shouldReturn200_withEmptyList() throws Exception {
             // GIVEN
-            when(ownerService.findAll(COMPANY_ID)).thenReturn(List.of());
+            when(ownerService.findAll(COMPANY_ID, EXPECTED_PAGEABLE))
+                    .thenReturn(PagedResponse.from(
+                            Page.empty(EXPECTED_PAGEABLE)));
 
             // WHEN & THEN
             mockMvc.perform(get(BASE_URL)
@@ -190,10 +214,16 @@ class OwnerControllerTest {
                     .accept(MediaType.APPLICATION_JSON))
                     .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$").isArray())
-                    .andExpect(jsonPath("$.length()").value(0));
+                    .andExpect(jsonPath("$.content").isArray())
+                    .andExpect(jsonPath("$.content.length()").value(0))
+                    .andExpect(jsonPath("$.page").value(PAGE_NUMBER))
+                    .andExpect(jsonPath("$.size").value(PAGE_SIZE))
+                    .andExpect(jsonPath("$.totalElements").value(0))
+                    .andExpect(jsonPath("$.totalPages").value(0))
+                    .andExpect(jsonPath("$.first").value(true))
+                    .andExpect(jsonPath("$.last").value(true));
 
-            verify(ownerService).findAll(COMPANY_ID);
+            verify(ownerService).findAll(COMPANY_ID, EXPECTED_PAGEABLE);
         }
 
         @Test
@@ -215,7 +245,7 @@ class OwnerControllerTest {
                     .andExpect(jsonPath("$.phoneNumber").value(PHONE_NUMBER))
                     .andExpect(jsonPath("$.email").value(EMAIL))
                     .andExpect(jsonPath("$.notes").value(NOTES))
-                    .andExpect(jsonPath("$.createdAt").value(CREATED_AT.toString()))
+                    .andExpect(jsonPath("$.createdAt").value(OWNER_CREATED_AT.toString()))
                     .andExpect(jsonPath("$.lastVisited").value(LAST_VISITED.toString()));
 
             verify(ownerService).findByPhoneNumber(COMPANY_ID, PHONE_NUMBER);
@@ -247,8 +277,8 @@ class OwnerControllerTest {
         @Test
         void update_shouldReturn200() throws Exception {
             // GIVEN
-            String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
-            OwnerResponse updatedOwner = buildFakeOwnerResponse(FULL_NAME_UPDATED);
+            String updateOwnerRequest = buildRequestBody(OWNER_FULL_NAME_UPDATED);
+            OwnerResponse updatedOwner = buildFakeOwnerResponse(OWNER_FULL_NAME_UPDATED);
 
             when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
                     .thenReturn(updatedOwner);
@@ -261,7 +291,7 @@ class OwnerControllerTest {
                     .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value(OWNER_ID))
-                    .andExpect(jsonPath("$.fullName").value(FULL_NAME_UPDATED));
+                    .andExpect(jsonPath("$.fullName").value(OWNER_FULL_NAME_UPDATED));
 
             verify(ownerService).update(COMPANY_ID, OWNER_ID, buildUpdateOwnerRequest());
         }
@@ -287,7 +317,7 @@ class OwnerControllerTest {
         @Test
         void update_shouldReturn404_whenWrongOwnerId() throws Exception {
             // GIVEN
-            String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
+            String updateOwnerRequest = buildRequestBody(OWNER_FULL_NAME_UPDATED);
 
             when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
                     .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND));
@@ -307,7 +337,7 @@ class OwnerControllerTest {
         @Test
         void update_shouldReturn409_whenAnotherOwnerHasSamePhoneNumber() throws Exception {
             // GIVEN
-            String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
+            String updateOwnerRequest = buildRequestBody(OWNER_FULL_NAME_UPDATED);
 
             when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
                     .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT,
@@ -376,7 +406,7 @@ class OwnerControllerTest {
                 PHONE_NUMBER,
                 EMAIL,
                 NOTES,
-                CREATED_AT,
+                OWNER_CREATED_AT,
                 LAST_VISITED);
     }
 
@@ -392,7 +422,7 @@ class OwnerControllerTest {
     }
 
     private UpdateOwnerRequest buildUpdateOwnerRequest() {
-        return new UpdateOwnerRequest(FULL_NAME_UPDATED, PHONE_NUMBER, EMAIL, NOTES);
+        return new UpdateOwnerRequest(OWNER_FULL_NAME_UPDATED, PHONE_NUMBER, EMAIL, NOTES);
     }
 
 }

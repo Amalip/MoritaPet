@@ -12,7 +12,7 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     Page<Pet> findByOwnerCompanyIdAndOwnerId(Long companyId, Long ownerId, Pageable pageable);
 
-    Page<Pet> findAllByCompanyId(Long companyId, Pageable pageable);
+    Page<Pet> findAllByOwnerCompanyId(Long companyId, Pageable pageable);
 
     boolean existsByOwnerIdAndName(Long ownerId, String name);
 
