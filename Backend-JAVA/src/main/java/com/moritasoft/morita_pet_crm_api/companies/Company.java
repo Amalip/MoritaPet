@@ -52,6 +52,12 @@ public class Company {
         this.active = active;
     }
 
+    public Company(String name, String slug, boolean active) {
+        this.name = name;
+        this.slug = slug;
+        this.active = active;
+    }
+
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
