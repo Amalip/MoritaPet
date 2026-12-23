@@ -50,6 +50,8 @@ public final class ApiMessages {
         "No se encontró la mascota con el ID proporcionado";
     public static final String PET_NAME_CONFLICT =
         "Ya existe una mascota registrada con ese nombre para este dueño";
+    public static final String COMPANY_NOT_FOUND =
+        "No se encontró la compañía autenticada";
 
     public static final String INTERNAL_ERROR =
         "Ocurrió un error interno inesperado";
@@ -59,6 +61,10 @@ public final class ApiMessages {
         "Error inesperado en la API";
     public static final String VALIDATION_ERROR = "Error de validación en los datos enviados";
     public static final String BAD_REQUEST_ERROR = "Solicitud incorrecta";
+    public static final String AUTHENTICATION_REQUIRED =
+        "Authentication required or token is invalid";
+    public static final String ACCESS_DENIED =
+        "You do not have permission to access this resource";
 
     private ApiMessages() {
     }
