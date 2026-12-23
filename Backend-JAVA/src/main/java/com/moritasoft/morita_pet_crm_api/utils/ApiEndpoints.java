@@ -4,7 +4,11 @@ public final class ApiEndpoints {
 
     public static final String API_V1 = "/api/v1";
 
-    public static final String AUTH_LOGIN = API_V1 + "/auth/login";
+    public static final String AUTH = API_V1 + "/auth";
+    public static final String AUTH_LOGIN = AUTH + "/login";
+    public static final String AUTH_ME = AUTH + "/me";
+    public static final String LOGIN_PATH = "/login";
+    public static final String ME_PATH = "/me";
 
     public static final String OWNERS = API_V1 + "/owners";
     public static final String OWNER_BY_ID = "/{id}";

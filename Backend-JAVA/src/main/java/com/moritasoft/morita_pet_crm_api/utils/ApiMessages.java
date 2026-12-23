@@ -61,10 +61,15 @@ public final class ApiMessages {
         "Error inesperado en la API";
     public static final String VALIDATION_ERROR = "Error de validación en los datos enviados";
     public static final String BAD_REQUEST_ERROR = "Solicitud incorrecta";
+    
     public static final String AUTHENTICATION_REQUIRED =
-        "Authentication required or token is invalid";
+        "Se requiere autenticación o el token no es válido";
     public static final String ACCESS_DENIED =
-        "You do not have permission to access this resource";
+        "No tienes permiso para acceder a este recurso";
+    public static final String INVALID_CREDENTIALS =
+        "Nombre de usuario o contraseña inválidos";
+    public static final String ACCOUNT_OR_COMPANY_INACTIVE =
+        "La cuenta de usuario o la suscripción de la compañía está inactiva";
 
     private ApiMessages() {
     }
