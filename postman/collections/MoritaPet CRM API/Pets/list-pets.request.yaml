@@ -1,0 +1,5 @@
+$kind: http-request
+name: List pets
+method: GET
+url: '{{base_url}}/api/v1/pets'
+order: 1500

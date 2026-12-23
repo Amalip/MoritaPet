@@ -4,7 +4,8 @@ method: PUT
 url: "{{base_url}}/api/v1/pets/:id"
 order: 4000
 pathVariables:
-  id: "{{pet_id}}"
+  - key: id
+    value: '{{pet_id}}'
 headers:
   Content-Type: application/json
 body:

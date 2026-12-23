@@ -1,0 +1,6 @@
+$kind: http-request
+name: List users
+method: GET
+url: '{{base_url}}/api/v1/users'
+order: 1000
+description: Lists users of the current company. Requires ADMIN or SUPER_ADMIN role.
