@@ -1,7 +1,7 @@
 package com.moritasoft.morita_pet_crm_api.pets;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.moritasoft.morita_pet_crm_api.owners.Owner;
 import com.moritasoft.morita_pet_crm_api.owners.OwnerService;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
 
 @Service
 public class PetService {
@@ -59,13 +60,23 @@ public class PetService {
     }
 
     @Transactional(readOnly = true)
-    public List<PetResponse> findByOwner(Long companyId, Long ownerId) {
+    public PagedResponse<PetResponse> findByOwner(Long companyId, Long ownerId, Pageable pageable) {
         ownerService.assertExists(companyId, ownerId);
 
-        return petRepository.findByOwnerCompanyIdAndOwnerId(companyId, ownerId)
-                .stream()
-                .map(PetResponse::from)
-                .toList();
+        Page<PetResponse> page = petRepository
+            .findByOwnerCompanyIdAndOwnerId(companyId, ownerId, pageable)
+            .map(PetResponse::from);
+
+        return PagedResponse.from(page);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<PetResponse> findAllByCompanyId(Long companyId, Pageable pageable) {
+        Page<PetResponse> page = petRepository
+            .findAllByCompanyId(companyId, pageable)
+            .map(PetResponse::from);
+
+        return PagedResponse.from(page);
     }
 
     private Pet findByIdOrThrow(Long companyId, Long petId) {

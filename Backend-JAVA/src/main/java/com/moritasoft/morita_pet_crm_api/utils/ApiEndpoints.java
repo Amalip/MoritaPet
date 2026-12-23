@@ -10,6 +10,8 @@ public final class ApiEndpoints {
     public static final String LOGIN_PATH = "/login";
     public static final String ME_PATH = "/me";
 
+    public static final String USERS = "/users";
+
     public static final String OWNERS = API_V1 + "/owners";
     public static final String OWNER_BY_ID = "/{id}";
     public static final String OWNER_VISIT = "/{id}/visit";

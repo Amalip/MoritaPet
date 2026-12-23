@@ -1,8 +1,9 @@
 package com.moritasoft.morita_pet_crm_api.owners;
 
 import java.time.Instant;
-import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.moritasoft.morita_pet_crm_api.companies.CompanyService;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
 import com.moritasoft.morita_pet_crm_api.utils.RequestSanitizers;
 
 @Service
@@ -38,11 +40,12 @@ public class OwnerService {
     }
 
     @Transactional(readOnly = true)
-    public List<OwnerResponse> findAll(Long companyId) {
-        return ownerRepository.findByCompanyId(companyId)
-                .stream()
-                .map(OwnerResponse::from)
-                .toList();
+    public PagedResponse<OwnerResponse> findAll(Long companyId, Pageable pageable) {
+        Page<OwnerResponse> page = ownerRepository
+                .findAllByCompanyId(companyId, pageable)
+                .map(OwnerResponse::from);
+
+        return PagedResponse.from(page);
     }
 
     @Transactional(readOnly = true)
