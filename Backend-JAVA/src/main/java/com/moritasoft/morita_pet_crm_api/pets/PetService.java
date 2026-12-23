@@ -1,6 +1,7 @@
 package com.moritasoft.morita_pet_crm_api.pets;
 
-import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,8 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.moritasoft.morita_pet_crm_api.owners.Owner;
 import com.moritasoft.morita_pet_crm_api.owners.OwnerService;
-
-import java.util.List;
+import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
 
 @Service
 public class PetService {
@@ -23,10 +23,10 @@ public class PetService {
     }
 
     @Transactional
-    public PetResponse create(CreatePetRequest request) {
-        Owner owner = ownerService.findOwnerByIdOrThrow(request.ownerId());
+    public PetResponse create(Long companyId, CreatePetRequest request) {
+        Owner owner = ownerService.getById(companyId, request.ownerId());
 
-       assertPetNameAvailable(request.name(), owner.getId());
+        assertNameAvailable(owner.getId(), request.name());
 
         Pet pet = new Pet(
                 request.name(),
@@ -39,10 +39,10 @@ public class PetService {
     }
 
     @Transactional
-    public PetResponse update(Long id, UpdatePetRequest request) {
-        Pet pet = findPetByIdOrThrow(id);
+    public PetResponse update(Long companyId, Long petId, UpdatePetRequest request) {
+        Pet pet = findByIdOrThrow(companyId, petId);
 
-        assertPetNameAvailable(request.name(), pet.getOwner().getId(), id);
+        assertNameAvailable(pet.getOwner().getId(), request.name(), petId);
 
         pet.update(
                 request.name(),
@@ -54,37 +54,37 @@ public class PetService {
     }
 
     @Transactional(readOnly = true)
-    public PetResponse findById(Long id) {
-        return PetResponse.from(findPetByIdOrThrow(id));
+    public PetResponse findById(Long companyId, Long petId) {
+        return PetResponse.from(findByIdOrThrow(companyId, petId));
     }
 
     @Transactional(readOnly = true)
-    public List<PetResponse> findByOwner(Long ownerId) {
-        ownerService.assertOwnerExistsById(ownerId);
+    public List<PetResponse> findByOwner(Long companyId, Long ownerId) {
+        ownerService.assertExists(companyId, ownerId);
 
-        return petRepository.findByOwnerId(ownerId)
+        return petRepository.findByOwnerCompanyIdAndOwnerId(companyId, ownerId)
                 .stream()
                 .map(PetResponse::from)
                 .toList();
     }
 
-    private Pet findPetByIdOrThrow(Long id) {
-        return petRepository.findById(id)
+    private Pet findByIdOrThrow(Long companyId, Long petId) {
+        return petRepository.findByOwnerCompanyIdAndId(companyId, petId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         ApiMessages.PET_NOT_FOUND));
     }
 
-    private void assertPetNameAvailable(String name, Long ownerId) {
-        if (petRepository.existsByNameAndOwnerId(name, ownerId)) {
+    private void assertNameAvailable(Long ownerId, String name) {
+        if (petRepository.existsByOwnerIdAndName(ownerId, name)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     ApiMessages.PET_NAME_CONFLICT);
         }
     }
 
-    private void assertPetNameAvailable(String name, Long ownerId, Long id) {
-        if (petRepository.existsByNameAndOwnerIdAndIdNot(name, ownerId, id)) {
+    private void assertNameAvailable(Long ownerId, String name, Long petId) {
+        if (petRepository.existsByOwnerIdAndNameAndIdNot(ownerId, name, petId)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     ApiMessages.PET_NAME_CONFLICT);

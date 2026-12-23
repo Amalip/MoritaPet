@@ -1,14 +1,18 @@
 package com.moritasoft.morita_pet_crm_api.pets;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PetRepository extends JpaRepository<Pet, Long> {
-    boolean existsByNameAndOwnerId(String name, Long ownerId);
 
-    boolean existsByNameAndOwnerIdAndIdNot(String name, Long ownerId, Long id);
+    Optional<Pet> findByOwnerCompanyIdAndId(Long companyId, Long petId);
 
-    List<Pet> findByOwnerId(Long ownerId);
-    
+    List<Pet> findByOwnerCompanyIdAndOwnerId(Long companyId, Long ownerId);
+
+    boolean existsByOwnerIdAndName(Long ownerId, String name);
+
+    boolean existsByOwnerIdAndNameAndIdNot(Long ownerId, String name, Long petId);
+
 }
