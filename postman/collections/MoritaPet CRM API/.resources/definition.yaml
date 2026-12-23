@@ -1,0 +1,11 @@
+$kind: collection
+description: Collection generated from the Spring Boot backend (Backend-JAVA). All endpoints except login require a JWT bearer token.
+auth:
+  type: bearer
+  credentials:
+    token: "{{access_token}}"
+variables:
+  base_url: http://localhost:8080
+  access_token: ""
+  owner_id: "1"
+  pet_id: "1"

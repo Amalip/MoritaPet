@@ -1,0 +1,26 @@
+$kind: http-request
+name: Create pet
+method: POST
+url: "{{base_url}}/api/v1/pets"
+order: 1000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "ownerId": {{owner_id}},
+      "name": "Maya",
+      "species": "Dog",
+      "breed": "Golden",
+      "birthDate": "2023-08-06"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status is 201', () => pm.response.to.have.status(201));
+      const json = pm.response.json();
+      if (json.id) {
+        pm.collectionVariables.set('pet_id', json.id);
+      }
+    language: text/javascript

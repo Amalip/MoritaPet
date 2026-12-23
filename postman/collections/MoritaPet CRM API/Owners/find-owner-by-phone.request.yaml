@@ -1,0 +1,7 @@
+$kind: http-request
+name: Find owner by phone number
+method: GET
+url: "{{base_url}}/api/v1/owners?phoneNumber=4778958726"
+order: 3000
+queryParams:
+  phoneNumber: "4778958726"

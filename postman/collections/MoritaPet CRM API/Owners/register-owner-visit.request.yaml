@@ -1,0 +1,8 @@
+$kind: http-request
+name: Register owner visit
+method: PATCH
+url: '{{base_url}}/api/v1/owners/:id/visit'
+order: 5000
+pathVariables:
+  - key: id
+    value: '{{owner_id}}'

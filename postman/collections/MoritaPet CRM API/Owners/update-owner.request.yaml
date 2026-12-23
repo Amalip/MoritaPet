@@ -1,0 +1,19 @@
+$kind: http-request
+name: Update owner
+method: PUT
+url: '{{base_url}}/api/v1/owners/:id'
+order: 4000
+pathVariables:
+  - key: id
+    value: '{{owner_id}}'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "Jane Doe",
+      "phoneNumber": "5551234567",
+      "email": "jane.doe@example.com",
+      "notes": "Updated notes"
+    }

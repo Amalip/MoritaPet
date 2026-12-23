@@ -1,0 +1,8 @@
+$kind: http-request
+name: Get pet by ID
+method: GET
+url: '{{base_url}}/api/v1/pets/:id'
+order: 3000
+pathVariables:
+  - key: id
+    value: '{{pet_id}}'

@@ -1,0 +1,8 @@
+$kind: http-request
+name: List pets by owner
+method: GET
+url: '{{base_url}}/api/v1/pets?ownerId={{owner_id}}'
+order: 2000
+queryParams:
+  - key: ownerId
+    value: '{{owner_id}}'
