@@ -1,6 +1,13 @@
 package com.moritasoft.morita_pet_crm_api.owners;
 
 import static com.moritasoft.morita_pet_crm_api.auth.TestSecurityUtils.authenticatedUser;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.COMPANY_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.EMAIL;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.LAST_VISITED;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.NOTES;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.OWNER_FULL_NAME;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.OWNER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.PHONE_NUMBER;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -19,6 +26,7 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Nested;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -47,321 +55,318 @@ class OwnerControllerTest {
 
     private static final String BASE_URL = "/api/v1/owners";
 
-    private static final Long COMPANY_ID = 100L;
-    private static final Long OWNER_ID = 1L;
     private static final Long NON_EXISTENT_OWNER_ID = 999L;
-    private static final String FULL_NAME = "Amalip";
-    private static final String FULL_NAME_UPDATED = FULL_NAME + " UPDATED";
-    private static final String PHONE_NUMBER = "+1234567890";
-    private static final String EMAIL = "amalip@example.com";
-    private static final String NOTES = "Some notes";
+    private static final String FULL_NAME_UPDATED = OWNER_FULL_NAME + " UPDATED";
     private static final Instant CREATED_AT = Instant.parse("2026-01-10T10:00:00Z");
-    private static final Instant LAST_VISITED = Instant.parse("2026-02-15T15:30:00Z");
 
-    // #region SECURITY
+    @Nested
+    class SecurityTests {
 
-    @Test
-    void findAll_shouldReturn401_whenUnauthenticated() throws Exception {
-        mockMvc.perform(get(BASE_URL)
-                .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(ApiMessages.AUTHENTICATION_REQUIRED));
+        @Test
+        void findAll_shouldReturn401_whenUnauthenticated() throws Exception {
+            // WHEN & THEN
+            mockMvc.perform(get(BASE_URL)
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.AUTHENTICATION_REQUIRED));
 
-        verifyNoInteractions(ownerService);
+            verifyNoInteractions(ownerService);
+        }
+
     }
 
-    // #endregion
+    @Nested
+    class CreateTests {
 
-    // #region CREATE
+        @Test
+        void create_shouldReturn201_whenRequestIsValid() throws Exception {
+            // GIVEN
+            OwnerResponse fakeResponse = buildFakeOwnerResponse();
+            String requestBody = buildRequestBody(OWNER_FULL_NAME);
 
-    @Test
-    void create_shouldReturn201_whenRequestIsValid() throws Exception {
-        // GIVEN
-        OwnerResponse fakeResponse = buildFakeOwnerResponse();
-        String requestBody = buildRequestBody(FULL_NAME);
+            when(ownerService.createFromClinicVisit(anyLong(), any(CreateOwnerRequest.class)))
+                    .thenReturn(fakeResponse);
 
-        when(ownerService.createFromClinicVisit(anyLong(), any(CreateOwnerRequest.class)))
-                .thenReturn(fakeResponse);
+            // WHEN & THEN
+            mockMvc.perform(post(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id").value(OWNER_ID))
+                    .andExpect(jsonPath("$.fullName").value(OWNER_FULL_NAME))
+                    .andExpect(jsonPath("$.phoneNumber").value(PHONE_NUMBER))
+                    .andExpect(jsonPath("$.email").value(EMAIL))
+                    .andExpect(jsonPath("$.notes").value(NOTES))
+                    .andExpect(jsonPath("$.createdAt").value(CREATED_AT.toString()))
+                    .andExpect(jsonPath("$.lastVisited").value(LAST_VISITED.toString()));
 
-        // WHEN & THEN
-        mockMvc.perform(post(BASE_URL)
-                .with(authenticatedUser(COMPANY_ID))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody))
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(OWNER_ID))
-                .andExpect(jsonPath("$.fullName").value(FULL_NAME))
-                .andExpect(jsonPath("$.phoneNumber").value(PHONE_NUMBER))
-                .andExpect(jsonPath("$.email").value(EMAIL))
-                .andExpect(jsonPath("$.notes").value(NOTES))
-                .andExpect(jsonPath("$.createdAt").value(CREATED_AT.toString()))
-                .andExpect(jsonPath("$.lastVisited").value(LAST_VISITED.toString()));
+            verify(ownerService).createFromClinicVisit(
+                    COMPANY_ID,
+                    new CreateOwnerRequest(OWNER_FULL_NAME, PHONE_NUMBER, EMAIL, NOTES));
+        }
 
-        verify(ownerService).createFromClinicVisit(
-                COMPANY_ID,
-                new CreateOwnerRequest(FULL_NAME, PHONE_NUMBER, EMAIL, NOTES));
+        @Test
+        void create_shouldReturn400WithFieldErrors_whenRequestIsInvalid() throws Exception {
+            // GIVEN
+            String invalidRequestBody = buildRequestBody("");
+
+            // WHEN & THEN
+            mockMvc.perform(post(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(invalidRequestBody))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.VALIDATION_ERROR))
+                    .andExpect(jsonPath("$.errors.fullName").value(ApiMessages.OWNER_FULL_NAME_REQUIRED));
+
+            verifyNoInteractions(ownerService);
+        }
+
+        @Test
+        void create_shouldReturn409_whenServiceThrowsResponseStatusException() throws Exception {
+            // GIVEN
+            when(ownerService.createFromClinicVisit(anyLong(), any(CreateOwnerRequest.class)))
+                    .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, ApiMessages.OWNER_PHONE_CONFLICT));
+
+            String requestBody = buildRequestBody(OWNER_FULL_NAME);
+
+            // WHEN & THEN
+            mockMvc.perform(post(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                    .andExpect(status().isConflict())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_PHONE_CONFLICT));
+
+            verify(ownerService).createFromClinicVisit(
+                    COMPANY_ID,
+                    new CreateOwnerRequest(OWNER_FULL_NAME, PHONE_NUMBER, EMAIL, NOTES));
+        }
+
     }
 
-    @Test
-    void create_shouldReturn400WithFieldErrors_whenRequestIsInvalid() throws Exception {
-        // GIVEN
-        String invalidRequestBody = buildRequestBody("");
+    @Nested
+    class FindTests {
 
-        // WHEN & THEN
-        mockMvc.perform(post(BASE_URL)
-                .with(authenticatedUser(COMPANY_ID))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(invalidRequestBody))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(ApiMessages.VALIDATION_ERROR))
-                .andExpect(jsonPath("$.errors.fullName").value(ApiMessages.OWNER_FULL_NAME_REQUIRED));
+        @Test
+        void findAll_shouldReturn200_withNonEmptyList() throws Exception {
+            // GIVEN
+            OwnerResponse fakeOwner = buildFakeOwnerResponse();
 
-        verifyNoInteractions(ownerService);
+            when(ownerService.findAll(COMPANY_ID)).thenReturn(List.of(fakeOwner));
+
+            // WHEN & THEN
+            mockMvc.perform(get(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$").isArray())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(OWNER_ID))
+                    .andExpect(jsonPath("$[0].fullName").value(OWNER_FULL_NAME))
+                    .andExpect(jsonPath("$[0].phoneNumber").value(PHONE_NUMBER))
+                    .andExpect(jsonPath("$[0].email").value(EMAIL))
+                    .andExpect(jsonPath("$[0].notes").value(NOTES))
+                    .andExpect(jsonPath("$[0].createdAt").value(CREATED_AT.toString()))
+                    .andExpect(jsonPath("$[0].lastVisited").value(LAST_VISITED.toString()));
+
+            verify(ownerService).findAll(COMPANY_ID);
+        }
+
+        @Test
+        void findAll_shouldReturn200_withEmptyList() throws Exception {
+            // GIVEN
+            when(ownerService.findAll(COMPANY_ID)).thenReturn(List.of());
+
+            // WHEN & THEN
+            mockMvc.perform(get(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$").isArray())
+                    .andExpect(jsonPath("$.length()").value(0));
+
+            verify(ownerService).findAll(COMPANY_ID);
+        }
+
+        @Test
+        void findByPhoneNumber_shouldReturn200() throws Exception {
+            // GIVEN
+            OwnerResponse fakeResponse = buildFakeOwnerResponse();
+
+            when(ownerService.findByPhoneNumber(anyLong(), anyString())).thenReturn(fakeResponse);
+
+            // WHEN & THEN
+            mockMvc.perform(get(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .param("phoneNumber", PHONE_NUMBER)
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(OWNER_ID))
+                    .andExpect(jsonPath("$.fullName").value(OWNER_FULL_NAME))
+                    .andExpect(jsonPath("$.phoneNumber").value(PHONE_NUMBER))
+                    .andExpect(jsonPath("$.email").value(EMAIL))
+                    .andExpect(jsonPath("$.notes").value(NOTES))
+                    .andExpect(jsonPath("$.createdAt").value(CREATED_AT.toString()))
+                    .andExpect(jsonPath("$.lastVisited").value(LAST_VISITED.toString()));
+
+            verify(ownerService).findByPhoneNumber(COMPANY_ID, PHONE_NUMBER);
+        }
+
+        @Test
+        void findByPhoneNumber_shouldReturn404() throws Exception {
+            // GIVEN
+            when(ownerService.findByPhoneNumber(anyLong(), anyString()))
+                    .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND_BY_PHONE));
+
+            // WHEN & THEN
+            mockMvc.perform(get(BASE_URL)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .param("phoneNumber", PHONE_NUMBER)
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_NOT_FOUND_BY_PHONE))
+                    .andExpect(status().isNotFound());
+
+            verify(ownerService).findByPhoneNumber(COMPANY_ID, PHONE_NUMBER);
+        }
+
     }
 
-    @Test
-    void create_shouldReturn409_whenServiceThrowsResponseStatusException() throws Exception {
-        // GIVEN
-        when(ownerService.createFromClinicVisit(anyLong(), any(CreateOwnerRequest.class)))
-                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, ApiMessages.OWNER_PHONE_CONFLICT));
+    @Nested
+    class UpdateTests {
 
-        String requestBody = buildRequestBody(FULL_NAME);
+        @Test
+        void update_shouldReturn200() throws Exception {
+            // GIVEN
+            String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
+            OwnerResponse updatedOwner = buildFakeOwnerResponse(FULL_NAME_UPDATED);
 
-        // WHEN & THEN
-        mockMvc.perform(post(BASE_URL)
-                .with(authenticatedUser(COMPANY_ID))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody))
-                .andExpect(status().isConflict())
-                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_PHONE_CONFLICT));
+            when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
+                    .thenReturn(updatedOwner);
 
-        verify(ownerService).createFromClinicVisit(
-                COMPANY_ID,
-                new CreateOwnerRequest(FULL_NAME, PHONE_NUMBER, EMAIL, NOTES));
+            // WHEN & THEN
+            mockMvc.perform(put(BASE_URL + "/{id}", OWNER_ID)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(updateOwnerRequest))
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(OWNER_ID))
+                    .andExpect(jsonPath("$.fullName").value(FULL_NAME_UPDATED));
+
+            verify(ownerService).update(COMPANY_ID, OWNER_ID, buildUpdateOwnerRequest());
+        }
+
+        @Test
+        void update_shouldReturn400_whenMissingFullName() throws Exception {
+            // GIVEN
+            String updateOwnerRequest = buildRequestBody("");
+
+            // WHEN & THEN
+            mockMvc.perform(put(BASE_URL + "/{id}", OWNER_ID)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(updateOwnerRequest))
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.VALIDATION_ERROR))
+                    .andExpect(jsonPath("$.errors.fullName").value(ApiMessages.OWNER_FULL_NAME_REQUIRED));
+
+            verifyNoInteractions(ownerService);
+        }
+
+        @Test
+        void update_shouldReturn404_whenWrongOwnerId() throws Exception {
+            // GIVEN
+            String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
+
+            when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
+                    .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND));
+
+            // WHEN & THEN
+            mockMvc.perform(put(BASE_URL + "/{id}", NON_EXISTENT_OWNER_ID)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(updateOwnerRequest))
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_NOT_FOUND))
+                    .andExpect(status().isNotFound());
+
+            verify(ownerService).update(COMPANY_ID, NON_EXISTENT_OWNER_ID, buildUpdateOwnerRequest());
+        }
+
+        @Test
+        void update_shouldReturn409_whenAnotherOwnerHasSamePhoneNumber() throws Exception {
+            // GIVEN
+            String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
+
+            when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
+                    .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT,
+                            ApiMessages.OWNER_PHONE_CONFLICT_ON_UPDATE));
+
+            // WHEN & THEN
+            mockMvc.perform(put(BASE_URL + "/{id}", OWNER_ID)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(updateOwnerRequest))
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_PHONE_CONFLICT_ON_UPDATE))
+                    .andExpect(status().isConflict());
+
+            verify(ownerService).update(COMPANY_ID, OWNER_ID, buildUpdateOwnerRequest());
+        }
+
     }
 
-    // #endregion
+    @Nested
+    class MarkVisitedTests {
 
-    // #region FIND
+        @Test
+        void markVisited_shouldReturn200() throws Exception {
+            // GIVEN
+            when(ownerService.markVisited(anyLong(), anyLong())).thenReturn(buildFakeOwnerResponse());
 
-    @Test
-    void findAll_shouldReturn200_withNonEmptyList() throws Exception {
-        // GIVEN
-        OwnerResponse fakeOwner = buildFakeOwnerResponse();
+            // WHEN & THEN
+            mockMvc.perform(patch(BASE_URL + "/{id}/visit", OWNER_ID)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lastVisited").value(LAST_VISITED.toString()));
 
-        when(ownerService.findAll(COMPANY_ID)).thenReturn(List.of(fakeOwner));
+            verify(ownerService).markVisited(COMPANY_ID, OWNER_ID);
+        }
 
-        // WHEN & THEN
-        mockMvc.perform(get(BASE_URL)
-                .with(authenticatedUser(COMPANY_ID))
-                .accept(MediaType.APPLICATION_JSON))
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(OWNER_ID))
-                .andExpect(jsonPath("$[0].fullName").value(FULL_NAME))
-                .andExpect(jsonPath("$[0].phoneNumber").value(PHONE_NUMBER))
-                .andExpect(jsonPath("$[0].email").value(EMAIL))
-                .andExpect(jsonPath("$[0].notes").value(NOTES))
-                .andExpect(jsonPath("$[0].createdAt").value(CREATED_AT.toString()))
-                .andExpect(jsonPath("$[0].lastVisited").value(LAST_VISITED.toString()));
+        @Test
+        void markVisited_shouldReturn404() throws Exception {
+            // GIVEN
+            when(ownerService.markVisited(anyLong(), anyLong()))
+                    .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND));
 
-        verify(ownerService).findAll(COMPANY_ID);
+            // WHEN & THEN
+            mockMvc.perform(patch(BASE_URL + "/{id}/visit", NON_EXISTENT_OWNER_ID)
+                    .with(authenticatedUser(COMPANY_ID))
+                    .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_NOT_FOUND))
+                    .andExpect(status().isNotFound());
+
+            verify(ownerService).markVisited(COMPANY_ID, NON_EXISTENT_OWNER_ID);
+        }
+
     }
-
-    @Test
-    void findAll_shouldReturn200_withEmptyList() throws Exception {
-        // GIVEN
-        when(ownerService.findAll(COMPANY_ID)).thenReturn(List.of());
-
-        // WHEN & THEN
-        mockMvc.perform(get(BASE_URL)
-                .with(authenticatedUser(COMPANY_ID))
-                .accept(MediaType.APPLICATION_JSON))
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$.length()").value(0));
-
-        verify(ownerService).findAll(COMPANY_ID);
-    }
-
-    @Test
-    void findByPhoneNumber_shouldReturn200() throws Exception {
-        // GIVEN
-        OwnerResponse fakeResponse = buildFakeOwnerResponse();
-
-        when(ownerService.findByPhoneNumber(anyLong(), anyString())).thenReturn(fakeResponse);
-
-        // WHEN & THEN
-        mockMvc.perform(get(BASE_URL)
-                .with(authenticatedUser(COMPANY_ID))
-                .param("phoneNumber", PHONE_NUMBER)
-                .accept(MediaType.APPLICATION_JSON))
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(OWNER_ID))
-                .andExpect(jsonPath("$.fullName").value(FULL_NAME))
-                .andExpect(jsonPath("$.phoneNumber").value(PHONE_NUMBER))
-                .andExpect(jsonPath("$.email").value(EMAIL))
-                .andExpect(jsonPath("$.notes").value(NOTES))
-                .andExpect(jsonPath("$.createdAt").value(CREATED_AT.toString()))
-                .andExpect(jsonPath("$.lastVisited").value(LAST_VISITED.toString()));
-
-        verify(ownerService).findByPhoneNumber(COMPANY_ID, PHONE_NUMBER);
-    }
-
-    @Test
-    void findByPhoneNumber_shouldReturn404() throws Exception {
-        // GIVEN
-        when(ownerService.findByPhoneNumber(anyLong(), anyString()))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND_BY_PHONE));
-
-        // WHEN & THEN
-        mockMvc.perform(get(BASE_URL)
-                .with(authenticatedUser(COMPANY_ID))
-                .param("phoneNumber", PHONE_NUMBER)
-                .accept(MediaType.APPLICATION_JSON))
-                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_NOT_FOUND_BY_PHONE))
-                .andExpect(status().isNotFound());
-
-        verify(ownerService).findByPhoneNumber(COMPANY_ID, PHONE_NUMBER);
-    }
-
-    // #endregion
-
-    // #region UPDATE
-
-    @Test
-    void update_shouldReturn200() throws Exception {
-        // GIVEN
-        String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
-        OwnerResponse updatedOwner = buildFakeOwnerResponse(FULL_NAME_UPDATED);
-
-        when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
-                .thenReturn(updatedOwner);
-
-        // WHEN & THEN
-        mockMvc.perform(put(BASE_URL + "/{id}", OWNER_ID)
-                .with(authenticatedUser(COMPANY_ID))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(updateOwnerRequest))
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(OWNER_ID))
-                .andExpect(jsonPath("$.fullName").value(FULL_NAME_UPDATED));
-
-        verify(ownerService).update(COMPANY_ID, OWNER_ID, buildUpdateOwnerRequest());
-    }
-
-    @Test
-    void update_shouldReturn400_whenMissingFullName() throws Exception {
-        // GIVEN
-        String updateOwnerRequest = buildRequestBody("");
-
-        // WHEN & THEN
-        mockMvc.perform(put(BASE_URL + "/{id}", OWNER_ID)
-                .with(authenticatedUser(COMPANY_ID))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(updateOwnerRequest))
-                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(ApiMessages.VALIDATION_ERROR))
-                .andExpect(jsonPath("$.errors.fullName").value(ApiMessages.OWNER_FULL_NAME_REQUIRED));
-
-        verifyNoInteractions(ownerService);
-    }
-
-    @Test
-    void update_shouldReturn404_whenWrongOwnerId() throws Exception {
-        // GIVEN
-        String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
-
-        when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND));
-
-        // WHEN & THEN
-        mockMvc.perform(put(BASE_URL + "/{id}", NON_EXISTENT_OWNER_ID)
-                .with(authenticatedUser(COMPANY_ID))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(updateOwnerRequest))
-                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_NOT_FOUND))
-                .andExpect(status().isNotFound());
-
-        verify(ownerService).update(COMPANY_ID, NON_EXISTENT_OWNER_ID, buildUpdateOwnerRequest());
-    }
-
-    @Test
-    void update_shouldReturn409_whenAnotherOwnerHasSamePhoneNumber() throws Exception {
-        // GIVEN
-        String updateOwnerRequest = buildRequestBody(FULL_NAME_UPDATED);
-
-        when(ownerService.update(anyLong(), anyLong(), any(UpdateOwnerRequest.class)))
-                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT,
-                        ApiMessages.OWNER_PHONE_CONFLICT_ON_UPDATE));
-
-        // WHEN & THEN
-        mockMvc.perform(put(BASE_URL + "/{id}", OWNER_ID)
-                .with(authenticatedUser(COMPANY_ID))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(updateOwnerRequest))
-                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_PHONE_CONFLICT_ON_UPDATE))
-                .andExpect(status().isConflict());
-
-        verify(ownerService).update(COMPANY_ID, OWNER_ID, buildUpdateOwnerRequest());
-    }
-
-    // #endregion
-
-    // #region PATCH
-
-    @Test
-    void markVisited_shouldReturn200() throws Exception {
-        // GIVEN
-        when(ownerService.markVisited(anyLong(), anyLong())).thenReturn(buildFakeOwnerResponse());
-
-        // WHEN & THEN
-        mockMvc.perform(patch(BASE_URL + "/{id}/visit", OWNER_ID)
-                .with(authenticatedUser(COMPANY_ID))
-                .accept(MediaType.APPLICATION_JSON))
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.lastVisited").value(LAST_VISITED.toString()));
-
-        verify(ownerService).markVisited(COMPANY_ID, OWNER_ID);
-    }
-
-    @Test
-    void markVisited_shouldReturn404() throws Exception {
-        // GIVEN
-        when(ownerService.markVisited(anyLong(), anyLong()))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, ApiMessages.OWNER_NOT_FOUND));
-
-        // WHEN & THEN
-        mockMvc.perform(patch(BASE_URL + "/{id}/visit", NON_EXISTENT_OWNER_ID)
-                .with(authenticatedUser(COMPANY_ID))
-                .accept(MediaType.APPLICATION_JSON))
-                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value(ApiMessages.OWNER_NOT_FOUND))
-                .andExpect(status().isNotFound());
-
-        verify(ownerService).markVisited(COMPANY_ID, NON_EXISTENT_OWNER_ID);
-    }
-
-    // #endregion
-
-    // #region BUILDERS
 
     private OwnerResponse buildFakeOwnerResponse() {
-        return buildFakeOwnerResponse(FULL_NAME);
+        return buildFakeOwnerResponse(OWNER_FULL_NAME);
     }
 
     private OwnerResponse buildFakeOwnerResponse(String fullName) {
@@ -390,5 +395,4 @@ class OwnerControllerTest {
         return new UpdateOwnerRequest(FULL_NAME_UPDATED, PHONE_NUMBER, EMAIL, NOTES);
     }
 
-    // #endregion
 }

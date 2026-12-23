@@ -1,5 +1,9 @@
 package com.moritasoft.morita_pet_crm_api.auth;
 
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.USER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.USERNAME;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+
 import java.util.List;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -9,15 +13,13 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import com.moritasoft.morita_pet_crm_api.users.Role;
 import com.moritasoft.morita_pet_crm_api.utils.SecurityConstants;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
-
 public final class TestSecurityUtils {
 
     private TestSecurityUtils() {
     }
 
     public static RequestPostProcessor authenticatedUser(Long companyId) {
-        return authenticatedUser(1L, companyId, "Amalip", Role.ADMIN);
+        return authenticatedUser(USER_ID, companyId, USERNAME, Role.ADMIN);
     }
 
     public static RequestPostProcessor authenticatedUser(

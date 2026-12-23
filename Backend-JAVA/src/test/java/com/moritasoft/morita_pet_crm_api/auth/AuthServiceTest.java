@@ -1,14 +1,21 @@
 package com.moritasoft.morita_pet_crm_api.auth;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.COMPANY_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.HASHED_PASSWORD;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.JWT_EXPIRATION_MS;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.RAW_PASSWORD;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.USER_ID;
+import static com.moritasoft.morita_pet_crm_api.TestFixtures.USERNAME;
+import static com.moritasoft.morita_pet_crm_api.utils.SecurityConstants.BEARER_PREFIX;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,24 +24,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.moritasoft.morita_pet_crm_api.TestFixtures;
 import com.moritasoft.morita_pet_crm_api.companies.Company;
 import com.moritasoft.morita_pet_crm_api.users.Role;
 import com.moritasoft.morita_pet_crm_api.users.User;
 import com.moritasoft.morita_pet_crm_api.users.UserRepository;
+import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
-    private static final Long COMPANY_ID = 1L;
-    private static final Long USER_ID = 10L;
-    private static final String USERNAME = "admin";
-    private static final String RAW_PASSWORD = "admin123";
-    private static final String HASHED_PASSWORD = "$2a$10$hashedPassword";
     private static final String JWT_TOKEN = "mocked.jwt.token";
-    private static final long EXPIRATION_MS = 28_800_000L;
 
     @Mock
     private UserRepository userRepository;
@@ -48,35 +50,31 @@ class AuthServiceTest {
     @InjectMocks
     private AuthService authService;
 
-    private Company activeCompany;
-    private User activeUser;
-
-    @BeforeEach
-    void setUp() {
-        activeCompany = buildCompany(COMPANY_ID, true);
-        activeUser = buildUser(USER_ID, activeCompany, true);
-    }
-
     @Nested
     class LoginTests {
 
         @Test
         void login_shouldReturnLoginResponse_whenCredentialsAreValid() {
+            // GIVEN
+            Company activeCompany = TestFixtures.activeCompany();
+            User activeUser = TestFixtures.activeUser(activeCompany);
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(activeUser));
             when(passwordEncoder.matches(RAW_PASSWORD, HASHED_PASSWORD)).thenReturn(true);
             when(jwtService.generateToken(activeUser)).thenReturn(JWT_TOKEN);
-            when(jwtService.getExpirationMs()).thenReturn(EXPIRATION_MS);
+            when(jwtService.getExpirationMs()).thenReturn(JWT_EXPIRATION_MS);
 
+            // WHEN
             LoginResponse response = authService.login(new LoginRequest("  " + USERNAME + "  ", RAW_PASSWORD));
 
-            assertEquals(JWT_TOKEN, response.accessToken());
-            assertEquals("Bearer", response.tokenType());
-            assertEquals(EXPIRATION_MS / 1000, response.expiresIn());
-            assertEquals(USER_ID, response.user().id());
-            assertEquals(USERNAME, response.user().username());
-            assertEquals(Role.ADMIN, response.user().role());
-            assertEquals(COMPANY_ID, response.user().company().id());
-            assertEquals("MASVET", response.user().company().name());
+            // THEN
+            assertThat(response.accessToken()).isEqualTo(JWT_TOKEN);
+            assertThat(response.tokenType()).isEqualTo(BEARER_PREFIX.trim());
+            assertThat(response.expiresIn()).isEqualTo(JWT_EXPIRATION_MS / 1000);
+            assertThat(response.user().id()).isEqualTo(USER_ID);
+            assertThat(response.user().username()).isEqualTo(USERNAME);
+            assertThat(response.user().role()).isEqualTo(Role.ADMIN);
+            assertThat(response.user().company().id()).isEqualTo(COMPANY_ID);
+            assertThat(response.user().company().name()).isEqualTo(TestFixtures.COMPANY_NAME);
 
             verify(userRepository).findByUsername(USERNAME);
             verify(jwtService).generateToken(activeUser);
@@ -84,57 +82,79 @@ class AuthServiceTest {
 
         @Test
         void login_shouldThrow401_whenUserDoesNotExist() {
+            // GIVEN
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
-                    () -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD)));
+            // WHEN & THEN
+            assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD)))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.INVALID_CREDENTIALS);
+                    });
 
-            assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
-            verify(passwordEncoder, never()).matches(RAW_PASSWORD, HASHED_PASSWORD);
-            verify(jwtService, never()).generateToken(activeUser);
+            verify(passwordEncoder, never()).matches(any(), any());
+            verify(jwtService, never()).generateToken(any());
         }
 
         @Test
         void login_shouldThrow401_whenPasswordDoesNotMatch() {
+            // GIVEN
+            User activeUser = TestFixtures.activeUser(TestFixtures.activeCompany());
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(activeUser));
             when(passwordEncoder.matches(RAW_PASSWORD, HASHED_PASSWORD)).thenReturn(false);
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
-                    () -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD)));
+            // WHEN & THEN
+            assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD)))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.INVALID_CREDENTIALS);
+                    });
 
-            assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
-            verify(jwtService, never()).generateToken(activeUser);
+            verify(jwtService, never()).generateToken(any());
         }
 
         @Test
         void login_shouldThrow403_whenUserIsInactive() {
-            User inactiveUser = buildUser(USER_ID, activeCompany, false);
+            // GIVEN
+            User inactiveUser = TestFixtures.user(
+                    USER_ID, TestFixtures.activeCompany(), false);
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(inactiveUser));
             when(passwordEncoder.matches(RAW_PASSWORD, HASHED_PASSWORD)).thenReturn(true);
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
-                    () -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD)));
+            // WHEN & THEN
+            assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD)))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.ACCOUNT_OR_COMPANY_INACTIVE);
+                    });
 
-            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-            verify(jwtService, never()).generateToken(inactiveUser);
+            verify(jwtService, never()).generateToken(any());
         }
 
         @Test
         void login_shouldThrow403_whenCompanyIsInactive() {
-            Company inactiveCompany = buildCompany(COMPANY_ID, false);
-            User userOfInactiveCompany = buildUser(USER_ID, inactiveCompany, true);
+            // GIVEN
+            Company inactiveCompany = TestFixtures.company(COMPANY_ID, false);
+            User userOfInactiveCompany = TestFixtures.user(USER_ID, inactiveCompany, true);
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(userOfInactiveCompany));
             when(passwordEncoder.matches(RAW_PASSWORD, HASHED_PASSWORD)).thenReturn(true);
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
-                    () -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD)));
+            // WHEN & THEN
+            assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD)))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.ACCOUNT_OR_COMPANY_INACTIVE);
+                    });
 
-            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-            verify(jwtService, never()).generateToken(userOfInactiveCompany);
+            verify(jwtService, never()).generateToken(any());
         }
     }
 
@@ -145,64 +165,78 @@ class AuthServiceTest {
 
         @Test
         void getCurrentUser_shouldReturnAuthUserResponse_whenUserAndCompanyAreActive() {
+            // GIVEN
+            User activeUser = TestFixtures.activeUser(TestFixtures.activeCompany());
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(activeUser));
 
+            // WHEN
             AuthUserResponse response = authService.getCurrentUser(principal);
 
-            assertEquals(USER_ID, response.id());
-            assertEquals("Admin MASVET", response.fullName());
-            assertEquals(USERNAME, response.username());
-            assertEquals(Role.ADMIN, response.role());
-            assertEquals(COMPANY_ID, response.company().id());
-            assertEquals("MASVET", response.company().name());
+            // THEN
+            assertThat(response.id()).isEqualTo(USER_ID);
+            assertThat(response.fullName()).isEqualTo(TestFixtures.USER_FULL_NAME);
+            assertThat(response.username()).isEqualTo(USERNAME);
+            assertThat(response.role()).isEqualTo(Role.ADMIN);
+            assertThat(response.company().id()).isEqualTo(COMPANY_ID);
+            assertThat(response.company().name()).isEqualTo(TestFixtures.COMPANY_NAME);
+
+            verify(userRepository).findByUsername(USERNAME);
         }
 
         @Test
         void getCurrentUser_shouldThrow401_whenUserNotFound() {
+            // GIVEN
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
-                    () -> authService.getCurrentUser(principal));
+            // WHEN & THEN
+            assertThatThrownBy(() -> authService.getCurrentUser(principal))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.INVALID_CREDENTIALS);
+                    });
 
-            assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+            verify(userRepository).findByUsername(USERNAME);
         }
 
         @Test
         void getCurrentUser_shouldThrow403_whenUserIsInactive() {
-            User inactiveUser = buildUser(USER_ID, activeCompany, false);
+            // GIVEN
+            User inactiveUser = TestFixtures.user(
+                    USER_ID, TestFixtures.activeCompany(), false);
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(inactiveUser));
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
-                    () -> authService.getCurrentUser(principal));
+            // WHEN & THEN
+            assertThatThrownBy(() -> authService.getCurrentUser(principal))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.ACCOUNT_OR_COMPANY_INACTIVE);
+                    });
 
-            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+            verify(userRepository).findByUsername(USERNAME);
         }
 
         @Test
         void getCurrentUser_shouldThrow403_whenCompanyIsInactive() {
-            Company inactiveCompany = buildCompany(COMPANY_ID, false);
-            User userOfInactiveCompany = buildUser(USER_ID, inactiveCompany, true);
+            // GIVEN
+            Company inactiveCompany = TestFixtures.company(COMPANY_ID, false);
+            User userOfInactiveCompany = TestFixtures.user(USER_ID, inactiveCompany, true);
             when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(userOfInactiveCompany));
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
-                    () -> authService.getCurrentUser(principal));
+            // WHEN & THEN
+            assertThatThrownBy(() -> authService.getCurrentUser(principal))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.ACCOUNT_OR_COMPANY_INACTIVE);
+                    });
 
-            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+            verify(userRepository).findByUsername(USERNAME);
         }
     }
 
-    private Company buildCompany(Long id, boolean active) {
-        Company company = new Company("MASVET", "vet-masvet", active);
-        ReflectionTestUtils.setField(company, "id", id);
-        return company;
-    }
-
-    private User buildUser(Long id, Company company, boolean active) {
-        User user = new User(company, "Admin MASVET", USERNAME, HASHED_PASSWORD, Role.ADMIN, active);
-        ReflectionTestUtils.setField(user, "id", id);
-        return user;
-    }
 }
