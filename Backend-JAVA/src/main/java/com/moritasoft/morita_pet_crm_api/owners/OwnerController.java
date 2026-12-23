@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.moritasoft.morita_pet_crm_api.auth.AuthenticatedUser;
 import com.moritasoft.morita_pet_crm_api.utils.ApiEndpoints;
 import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
+import com.moritasoft.morita_pet_crm_api.utils.PaginationConstants;
 
 import jakarta.validation.Valid;
 
@@ -43,14 +44,17 @@ public class OwnerController {
     @GetMapping
     public PagedResponse<OwnerResponse> findAll(
             @AuthenticationPrincipal AuthenticatedUser currentUser,
-            @PageableDefault(size = 25, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(
+                    size = PaginationConstants.DEFAULT_PAGE_SIZE,
+                    sort = PaginationConstants.CREATED_AT_SORT,
+                    direction = Sort.Direction.DESC) Pageable pageable) {
         return ownerService.findAll(currentUser.companyId(), pageable);
     }
 
-    @GetMapping(params = "phoneNumber")
+    @GetMapping(params = ApiEndpoints.PHONE_NUMBER_PARAM)
     public OwnerResponse findByPhoneNumber(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @RequestParam String phoneNumber) {
+            @RequestParam(ApiEndpoints.PHONE_NUMBER_PARAM) String phoneNumber) {
         return ownerService.findByPhoneNumber(user.companyId(), phoneNumber);
     }
 

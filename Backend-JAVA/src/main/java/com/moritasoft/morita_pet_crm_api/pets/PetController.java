@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.moritasoft.morita_pet_crm_api.auth.AuthenticatedUser;
 import com.moritasoft.morita_pet_crm_api.utils.ApiEndpoints;
 import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
+import com.moritasoft.morita_pet_crm_api.utils.PaginationConstants;
 
 import jakarta.validation.Valid;
 
@@ -55,18 +56,24 @@ public class PetController {
         return petService.findById(user.companyId(), id);
     }
 
-    @GetMapping(params = "ownerId")
+    @GetMapping(params = ApiEndpoints.OWNER_ID_PARAM)
     public PagedResponse<PetResponse> findByOwner(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @RequestParam Long ownerId,
-            @PageableDefault(size = 25, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @RequestParam(ApiEndpoints.OWNER_ID_PARAM) Long ownerId,
+            @PageableDefault(
+                    size = PaginationConstants.DEFAULT_PAGE_SIZE,
+                    sort = PaginationConstants.CREATED_AT_SORT,
+                    direction = Sort.Direction.DESC) Pageable pageable) {
         return petService.findByOwner(user.companyId(), ownerId, pageable);
     }
 
     @GetMapping
     public PagedResponse<PetResponse> findAll(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @PageableDefault(size = 25, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(
+                    size = PaginationConstants.DEFAULT_PAGE_SIZE,
+                    sort = PaginationConstants.CREATED_AT_SORT,
+                    direction = Sort.Direction.DESC) Pageable pageable) {
         return petService.findAll(user.companyId(), pageable);
     }
 }

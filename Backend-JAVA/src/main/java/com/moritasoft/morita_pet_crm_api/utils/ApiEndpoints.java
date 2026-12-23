@@ -15,9 +15,11 @@ public final class ApiEndpoints {
     public static final String OWNERS = API_V1 + "/owners";
     public static final String OWNER_BY_ID = "/{id}";
     public static final String OWNER_VISIT = "/{id}/visit";
+    public static final String PHONE_NUMBER_PARAM = "phoneNumber";
 
     public static final String PETS = API_V1 + "/pets";
     public static final String PET_BY_ID = "/{id}";
+    public static final String OWNER_ID_PARAM = "ownerId";
 
     private ApiEndpoints() {
     }

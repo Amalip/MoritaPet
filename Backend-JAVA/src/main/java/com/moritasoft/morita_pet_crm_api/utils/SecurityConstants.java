@@ -9,6 +9,8 @@ public final class SecurityConstants {
     public static final String JWT_COMPANY_ID_CLAIM = "companyId";
     public static final String JWT_ROLE_CLAIM = "role";
     public static final String ROLE_AUTHORITY_PREFIX = "ROLE_";
+    public static final String USER_LIST_PRE_AUTHORIZE =
+        "hasAnyRole('ADMIN', 'SUPER_ADMIN')";
     public static final String JWT_SECRET_PROPERTY = "${app.jwt.secret}";
     public static final String JWT_EXPIRATION_MS_PROPERTY = "${app.jwt.expiration-ms}";
 

@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.moritasoft.morita_pet_crm_api.auth.AuthenticatedUser;
 import com.moritasoft.morita_pet_crm_api.utils.ApiEndpoints;
 import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
+import com.moritasoft.morita_pet_crm_api.utils.PaginationConstants;
+import com.moritasoft.morita_pet_crm_api.utils.SecurityConstants;
 
 @RestController
 @RequestMapping(ApiEndpoints.USERS)
@@ -24,10 +26,13 @@ public class UserController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize(SecurityConstants.USER_LIST_PRE_AUTHORIZE)
     public PagedResponse<UserResponse> listUsers(
             @AuthenticationPrincipal AuthenticatedUser currentUser,
-            @PageableDefault(size = 25, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(
+                    size = PaginationConstants.DEFAULT_PAGE_SIZE,
+                    sort = PaginationConstants.CREATED_AT_SORT,
+                    direction = Sort.Direction.ASC) Pageable pageable) {
         return userService.listByCompany(currentUser.companyId(), pageable);
     }
 }
