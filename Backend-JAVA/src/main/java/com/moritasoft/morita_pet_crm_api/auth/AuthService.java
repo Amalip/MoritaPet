@@ -46,7 +46,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthUserResponse getCurrentUser(AuthenticatedUser principal) {
-        User user = userRepository.findByUsername(principal.username())
+        User user = userRepository.findWithCompanyById(principal.userId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED,
                         ApiMessages.INVALID_CREDENTIALS));

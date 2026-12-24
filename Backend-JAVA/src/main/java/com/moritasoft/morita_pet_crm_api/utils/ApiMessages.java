@@ -61,6 +61,8 @@ public final class ApiMessages {
         "Error inesperado en la API";
     public static final String VALIDATION_ERROR = "Error de validación en los datos enviados";
     public static final String BAD_REQUEST_ERROR = "Solicitud incorrecta";
+    public static final String INVALID_SORT_PARAMETER =
+        "El campo de ordenamiento solicitado no está permitido";
     
     public static final String AUTHENTICATION_REQUIRED =
         "Se requiere autenticación o el token no es válido";
@@ -68,6 +70,14 @@ public final class ApiMessages {
         "No tienes permiso para acceder a este recurso";
     public static final String INVALID_CREDENTIALS =
         "Nombre de usuario o contraseña inválidos";
+    public static final String USERNAME_REQUIRED =
+        "El nombre de usuario es obligatorio";
+    public static final String USERNAME_TOO_LONG =
+        "El nombre de usuario no puede tener más de 60 caracteres";
+    public static final String PASSWORD_REQUIRED =
+        "La contraseña es obligatoria";
+    public static final String PASSWORD_TOO_LONG =
+        "La contraseña no puede tener más de 72 caracteres";
     public static final String ACCOUNT_OR_COMPANY_INACTIVE =
         "La cuenta de usuario o la suscripción de la compañía está inactiva";
 

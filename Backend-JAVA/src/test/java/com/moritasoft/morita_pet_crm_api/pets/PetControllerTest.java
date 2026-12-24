@@ -49,6 +49,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.moritasoft.morita_pet_crm_api.auth.JwtService;
 import com.moritasoft.morita_pet_crm_api.auth.SecurityConfig;
+import com.moritasoft.morita_pet_crm_api.users.UserRepository;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
 import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
 
@@ -64,6 +65,9 @@ class PetControllerTest {
 
     @MockitoBean
     private JwtService jwtService;
+
+    @MockitoBean
+    private UserRepository userRepository;
 
     private static final String BASE_URL = "/api/v1/pets";
 

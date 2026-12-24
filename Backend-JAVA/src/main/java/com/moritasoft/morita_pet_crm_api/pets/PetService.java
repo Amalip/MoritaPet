@@ -11,6 +11,7 @@ import com.moritasoft.morita_pet_crm_api.owners.Owner;
 import com.moritasoft.morita_pet_crm_api.owners.OwnerService;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
 import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
+import com.moritasoft.morita_pet_crm_api.utils.PaginationSortValidator;
 
 @Service
 public class PetService {
@@ -61,6 +62,9 @@ public class PetService {
 
     @Transactional(readOnly = true)
     public PagedResponse<PetResponse> findByOwner(Long companyId, Long ownerId, Pageable pageable) {
+        PaginationSortValidator.validate(
+                pageable,
+                PaginationSortValidator.PET_SORT_PROPERTIES);
         ownerService.assertExists(companyId, ownerId);
 
         Page<PetResponse> page = petRepository
@@ -72,6 +76,10 @@ public class PetService {
 
     @Transactional(readOnly = true)
     public PagedResponse<PetResponse> findAll(Long companyId, Pageable pageable) {
+        PaginationSortValidator.validate(
+                pageable,
+                PaginationSortValidator.PET_SORT_PROPERTIES);
+
         Page<PetResponse> page = petRepository
             .findAllByOwnerCompanyId(companyId, pageable)
             .map(PetResponse::from);

@@ -22,6 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -305,6 +306,26 @@ class PetServiceTest {
         }
 
         @Test
+        void findByOwner_shouldRejectInvalidSort() {
+            // GIVEN
+            Pageable pageable = PageRequest.of(
+                    PAGE_NUMBER,
+                    PAGE_SIZE,
+                    Sort.by("password"));
+
+            // WHEN & THEN
+            assertThatThrownBy(() -> petService.findByOwner(COMPANY_ID, OWNER_ID, pageable))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.INVALID_SORT_PARAMETER);
+                    });
+
+            verifyNoInteractions(ownerService, petRepository);
+        }
+
+        @Test
         void findAll_shouldReturnPetsList() {
             // GIVEN
             Pageable pageable = PageRequest.of(PAGE_NUMBER, PAGE_SIZE);
@@ -348,6 +369,26 @@ class PetServiceTest {
             assertThat(response.last()).isTrue();
 
             verify(petRepository).findAllByOwnerCompanyId(COMPANY_ID, pageable);
+        }
+
+        @Test
+        void findAll_shouldRejectInvalidSort() {
+            // GIVEN
+            Pageable pageable = PageRequest.of(
+                    PAGE_NUMBER,
+                    PAGE_SIZE,
+                    Sort.by("password"));
+
+            // WHEN & THEN
+            assertThatThrownBy(() -> petService.findAll(COMPANY_ID, pageable))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.INVALID_SORT_PARAMETER);
+                    });
+
+            verifyNoInteractions(petRepository);
         }
     }
 

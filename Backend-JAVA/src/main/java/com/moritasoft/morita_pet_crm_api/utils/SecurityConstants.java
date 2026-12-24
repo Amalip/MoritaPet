@@ -16,21 +16,12 @@ public final class SecurityConstants {
 
     public static final String ERROR_PATH = "/error";
     public static final String CORS_PATH = "/**";
-    public static final List<String> CORS_ALLOWED_ORIGINS =
-        List.of("http://localhost:5173");
     public static final List<String> CORS_ALLOWED_METHODS =
         List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
     public static final List<String> CORS_ALLOWED_HEADERS =
         List.of("Authorization", "Content-Type");
 
     public static final String UTF_8 = "UTF-8";
-    public static final String PROBLEM_DETAIL_JSON = """
-            {
-              "title": "%s",
-              "status": %d,
-              "detail": "%s"
-            }
-            """;
 
     private SecurityConstants() {
     }
