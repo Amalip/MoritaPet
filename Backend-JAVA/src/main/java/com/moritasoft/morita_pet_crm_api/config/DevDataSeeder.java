@@ -13,7 +13,7 @@ import com.moritasoft.morita_pet_crm_api.users.User;
 import com.moritasoft.morita_pet_crm_api.users.UserRepository;
 
 @Component
-@Profile({"default", "dev"})
+@Profile("dev")
 public class DevDataSeeder implements ApplicationRunner {
 
     private static final String COMPANY_NAME = "MoritaTest";
