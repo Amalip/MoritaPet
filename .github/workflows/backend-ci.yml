@@ -12,6 +12,10 @@ on:
       - 'Backend-JAVA/**'
       - '.github/workflows/backend-ci.yml'
 
+permissions:
+  contents: read
+  checks: write
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -37,3 +41,19 @@ jobs:
 
       - name: Build and run tests
         run: ./mvnw -B clean verify
+
+      - name: Publish JUnit Test Report
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Backend JUnit Tests
+          path: Backend-JAVA/target/surefire-reports/*.xml
+          reporter: java-junit
+
+      - name: Upload JaCoCo Coverage Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jacoco-coverage-report
+          path: Backend-JAVA/target/site/jacoco/
+          retention-days: 7
