@@ -35,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.moritasoft.morita_pet_crm_api.TestFixtures;
 import com.moritasoft.morita_pet_crm_api.users.Role;
+import com.moritasoft.morita_pet_crm_api.users.UserRepository;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
 
 import static com.moritasoft.morita_pet_crm_api.auth.TestSecurityUtils.authenticatedUser;
@@ -56,6 +57,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private JwtService jwtService;
+
+    @MockitoBean
+    private UserRepository userRepository;
 
     @Nested
     class LoginTests {
@@ -94,7 +98,24 @@ class AuthControllerTest {
                     .content(buildLoginRequestBody("", "   ")))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.detail").value(ApiMessages.VALIDATION_ERROR));
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.VALIDATION_ERROR))
+                    .andExpect(jsonPath("$.errors.username").value(ApiMessages.USERNAME_REQUIRED))
+                    .andExpect(jsonPath("$.errors.password").value(ApiMessages.PASSWORD_REQUIRED));
+
+            verifyNoInteractions(authService);
+        }
+
+        @Test
+        void login_shouldReturn400_whenFieldsExceedMaximumLength() throws Exception {
+            // WHEN & THEN
+            mockMvc.perform(post(LOGIN_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(buildLoginRequestBody("a".repeat(61), "p".repeat(73))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(ApiMessages.VALIDATION_ERROR))
+                    .andExpect(jsonPath("$.errors.username").value(ApiMessages.USERNAME_TOO_LONG))
+                    .andExpect(jsonPath("$.errors.password").value(ApiMessages.PASSWORD_TOO_LONG));
 
             verifyNoInteractions(authService);
         }

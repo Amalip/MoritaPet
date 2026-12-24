@@ -57,6 +57,9 @@ class UserControllerTest {
     @MockitoBean
     private JwtService jwtService;
 
+    @MockitoBean
+    private UserRepository userRepository;
+
     @Nested
     class SecurityTests {
 

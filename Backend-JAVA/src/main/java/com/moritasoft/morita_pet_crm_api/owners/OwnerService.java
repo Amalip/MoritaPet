@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.moritasoft.morita_pet_crm_api.companies.CompanyService;
 import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
 import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
+import com.moritasoft.morita_pet_crm_api.utils.PaginationSortValidator;
 import com.moritasoft.morita_pet_crm_api.utils.RequestSanitizers;
 
 @Service
@@ -41,6 +42,10 @@ public class OwnerService {
 
     @Transactional(readOnly = true)
     public PagedResponse<OwnerResponse> findAll(Long companyId, Pageable pageable) {
+        PaginationSortValidator.validate(
+                pageable,
+                PaginationSortValidator.OWNER_SORT_PROPERTIES);
+
         Page<OwnerResponse> page = ownerRepository
                 .findAllByCompanyId(companyId, pageable)
                 .map(OwnerResponse::from);

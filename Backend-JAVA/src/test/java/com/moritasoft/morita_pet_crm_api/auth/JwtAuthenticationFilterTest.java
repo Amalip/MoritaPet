@@ -13,6 +13,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +29,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.moritasoft.morita_pet_crm_api.users.Role;
+import com.moritasoft.morita_pet_crm_api.users.AuthenticationState;
+import com.moritasoft.morita_pet_crm_api.users.UserRepository;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -42,6 +46,9 @@ class JwtAuthenticationFilterTest {
 
     @Mock
     private Claims claims;
+
+    @Mock
+    private UserRepository userRepository;
 
     @Mock
     private FilterChain filterChain;
@@ -93,8 +100,15 @@ class JwtAuthenticationFilterTest {
         when(jwtService.extractAllClaims(TOKEN)).thenReturn(claims);
         when(claims.get(JWT_USER_ID_CLAIM, Number.class)).thenReturn(USER_ID);
         when(claims.get(JWT_COMPANY_ID_CLAIM, Number.class)).thenReturn(COMPANY_ID);
-        when(claims.getSubject()).thenReturn(USERNAME);
-        when(claims.get(JWT_ROLE_CLAIM, String.class)).thenReturn(Role.ADMIN.name());
+        when(claims.get(JWT_ROLE_CLAIM, String.class)).thenReturn(Role.STAFF.name());
+        when(userRepository.findAuthenticationStateById(USER_ID)).thenReturn(Optional.of(
+                new AuthenticationState(
+                        USER_ID,
+                        USERNAME,
+                        Role.ADMIN,
+                        true,
+                        COMPANY_ID,
+                        true)));
 
         // WHEN
         filter.doFilter(request, response, filterChain);
@@ -113,6 +127,74 @@ class JwtAuthenticationFilterTest {
         assertThat(authentication.getAuthorities())
                 .extracting(Object::toString)
                 .containsExactly(ROLE_AUTHORITY_PREFIX + Role.ADMIN.name());
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void doFilter_shouldClearContextAndContinue_whenUserDoesNotExist() throws Exception {
+        // GIVEN
+        MockHttpServletRequest request = bearerRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        setExistingAuthentication();
+        when(jwtService.extractAllClaims(TOKEN)).thenReturn(claims);
+        when(claims.get(JWT_USER_ID_CLAIM, Number.class)).thenReturn(USER_ID);
+        when(claims.get(JWT_COMPANY_ID_CLAIM, Number.class)).thenReturn(COMPANY_ID);
+        when(claims.get(JWT_ROLE_CLAIM, String.class)).thenReturn(Role.ADMIN.name());
+        when(userRepository.findAuthenticationStateById(USER_ID)).thenReturn(Optional.empty());
+
+        // WHEN
+        filter.doFilter(request, response, filterChain);
+
+        // THEN
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void doFilter_shouldClearContextAndContinue_whenUserIsInactive() throws Exception {
+        // GIVEN
+        MockHttpServletRequest request = bearerRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        setExistingAuthentication();
+        mockValidClaims();
+        when(userRepository.findAuthenticationStateById(USER_ID)).thenReturn(Optional.of(
+                new AuthenticationState(
+                        USER_ID,
+                        USERNAME,
+                        Role.ADMIN,
+                        false,
+                        COMPANY_ID,
+                        true)));
+
+        // WHEN
+        filter.doFilter(request, response, filterChain);
+
+        // THEN
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void doFilter_shouldClearContextAndContinue_whenCompanyIsInactive() throws Exception {
+        // GIVEN
+        MockHttpServletRequest request = bearerRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        setExistingAuthentication();
+        mockValidClaims();
+        when(userRepository.findAuthenticationStateById(USER_ID)).thenReturn(Optional.of(
+                new AuthenticationState(
+                        USER_ID,
+                        USERNAME,
+                        Role.ADMIN,
+                        true,
+                        COMPANY_ID,
+                        false)));
+
+        // WHEN
+        filter.doFilter(request, response, filterChain);
+
+        // THEN
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verify(filterChain).doFilter(request, response);
     }
 
@@ -152,6 +234,13 @@ class JwtAuthenticationFilterTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + TOKEN);
         return request;
+    }
+
+    private void mockValidClaims() {
+        when(jwtService.extractAllClaims(TOKEN)).thenReturn(claims);
+        when(claims.get(JWT_USER_ID_CLAIM, Number.class)).thenReturn(USER_ID);
+        when(claims.get(JWT_COMPANY_ID_CLAIM, Number.class)).thenReturn(COMPANY_ID);
+        when(claims.get(JWT_ROLE_CLAIM, String.class)).thenReturn(Role.ADMIN.name());
     }
 
     private void setExistingAuthentication() {

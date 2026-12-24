@@ -10,7 +10,9 @@ import static com.moritasoft.morita_pet_crm_api.TestFixtures.USER_ID;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.USERNAME;
 import static com.moritasoft.morita_pet_crm_api.TestFixtures.USER_FULL_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -25,8 +27,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.moritasoft.morita_pet_crm_api.TestFixtures;
+import com.moritasoft.morita_pet_crm_api.utils.ApiMessages;
 import com.moritasoft.morita_pet_crm_api.utils.PagedResponse;
 
 @ExtendWith(MockitoExtension.class)
@@ -92,6 +98,26 @@ class UserServiceTest {
             assertThat(response.last()).isTrue();
 
             verify(userRepository).findAllByCompanyId(COMPANY_ID, pageable);
+        }
+
+        @Test
+        void listByCompany_shouldRejectInvalidSort() {
+            // GIVEN
+            Pageable pageable = PageRequest.of(
+                    PAGE_NUMBER,
+                    PAGE_SIZE,
+                    Sort.by("password"));
+
+            // WHEN & THEN
+            assertThatThrownBy(() -> userService.listByCompany(COMPANY_ID, pageable))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        ResponseStatusException rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(rse.getReason()).isEqualTo(ApiMessages.INVALID_SORT_PARAMETER);
+                    });
+
+            verifyNoInteractions(userRepository);
         }
     }
 }

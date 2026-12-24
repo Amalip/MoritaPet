@@ -2,23 +2,12 @@ spring:
   application:
     name: morita-pet-crm-api
 
-  config:
-    import: optional:file:.env[.properties]
-
-  datasource:
-    url: jdbc:sqlserver://localhost:1433;databaseName=moritapet;encrypt=true;trustServerCertificate=true;
-    username: sa
-    password: ${DB_PASSWORD}
-    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
-
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
     open-in-view: false
     properties:
       hibernate:
-        format_sql: true
         type:
           preferred_instant_jdbc_type: TIMESTAMP
 
@@ -37,3 +26,5 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

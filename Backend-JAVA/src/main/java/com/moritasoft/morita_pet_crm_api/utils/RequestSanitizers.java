@@ -18,7 +18,7 @@ public final class RequestSanitizers {
     }
 
     public static String sanitizePhoneNumber(String value) {
-        if (value == null|| value.isBlank()) {
+        if (value == null || value.isBlank()) {
             return null;
         }
 

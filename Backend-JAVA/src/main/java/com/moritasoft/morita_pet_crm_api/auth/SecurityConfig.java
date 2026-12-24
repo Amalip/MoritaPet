@@ -1,11 +1,14 @@
 package com.moritasoft.morita_pet_crm_api.auth;
 
 import java.io.IOException;
+import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -25,6 +28,7 @@ import com.moritasoft.morita_pet_crm_api.utils.ApiEndpoints;
 import com.moritasoft.morita_pet_crm_api.utils.SecurityConstants;
 
 import jakarta.servlet.http.HttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableWebSecurity
@@ -32,9 +36,16 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final List<String> allowedOrigins;
+    private final ObjectMapper objectMapper;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            @Value("${app.cors.allowed-origins}") List<String> allowedOrigins,
+            ObjectMapper objectMapper) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.allowedOrigins = allowedOrigins;
+        this.objectMapper = objectMapper;
     }
 
     @Bean
@@ -67,7 +78,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(SecurityConstants.CORS_ALLOWED_ORIGINS);
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(SecurityConstants.CORS_ALLOWED_METHODS);
         config.setAllowedHeaders(SecurityConstants.CORS_ALLOWED_HEADERS);
         config.setAllowCredentials(true);
@@ -81,7 +92,8 @@ public class SecurityConfig {
         response.setStatus(status.value());
         response.setCharacterEncoding(SecurityConstants.UTF_8);
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.getWriter().write(SecurityConstants.PROBLEM_DETAIL_JSON
-                .formatted(status.getReasonPhrase(), status.value(), detail));
+        objectMapper.writeValue(
+                response.getWriter(),
+                ProblemDetail.forStatusAndDetail(status, detail));
     }
 }

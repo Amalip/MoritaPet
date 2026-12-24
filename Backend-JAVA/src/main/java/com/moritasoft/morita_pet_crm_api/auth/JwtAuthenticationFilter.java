@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.moritasoft.morita_pet_crm_api.users.Role;
+import com.moritasoft.morita_pet_crm_api.users.AuthenticationState;
+import com.moritasoft.morita_pet_crm_api.users.UserRepository;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -30,9 +32,11 @@ import static com.moritasoft.morita_pet_crm_api.utils.SecurityConstants.ROLE_AUT
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -55,10 +59,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             Long userId = claims.get(JWT_USER_ID_CLAIM, Number.class).longValue();
             Long companyId = claims.get(JWT_COMPANY_ID_CLAIM, Number.class).longValue();
-            String username = claims.getSubject();
-            Role role = Role.valueOf(claims.get(JWT_ROLE_CLAIM, String.class));
+            Role.valueOf(claims.get(JWT_ROLE_CLAIM, String.class));
 
-            AuthenticatedUser principal = new AuthenticatedUser(userId, companyId, username, role);
+            AuthenticationState state = userRepository.findAuthenticationStateById(userId)
+                    .orElse(null);
+
+            if (state == null
+                    || !state.active()
+                    || !state.companyActive()
+                    || !companyId.equals(state.companyId())) {
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            Role role = state.role();
+            AuthenticatedUser principal = new AuthenticatedUser(
+                    state.userId(),
+                    state.companyId(),
+                    state.username(),
+                    role);
             var authorities = List.of(new SimpleGrantedAuthority(ROLE_AUTHORITY_PREFIX + role.name()));
 
             var authentication = new UsernamePasswordAuthenticationToken(principal, null, authorities);

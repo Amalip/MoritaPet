@@ -167,7 +167,7 @@ class AuthServiceTest {
         void getCurrentUser_shouldReturnAuthUserResponse_whenUserAndCompanyAreActive() {
             // GIVEN
             User activeUser = TestFixtures.activeUser(TestFixtures.activeCompany());
-            when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(activeUser));
+            when(userRepository.findWithCompanyById(USER_ID)).thenReturn(Optional.of(activeUser));
 
             // WHEN
             AuthUserResponse response = authService.getCurrentUser(principal);
@@ -180,13 +180,13 @@ class AuthServiceTest {
             assertThat(response.company().id()).isEqualTo(COMPANY_ID);
             assertThat(response.company().name()).isEqualTo(TestFixtures.COMPANY_NAME);
 
-            verify(userRepository).findByUsername(USERNAME);
+            verify(userRepository).findWithCompanyById(USER_ID);
         }
 
         @Test
         void getCurrentUser_shouldThrow401_whenUserNotFound() {
             // GIVEN
-            when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
+            when(userRepository.findWithCompanyById(USER_ID)).thenReturn(Optional.empty());
 
             // WHEN & THEN
             assertThatThrownBy(() -> authService.getCurrentUser(principal))
@@ -197,7 +197,7 @@ class AuthServiceTest {
                         assertThat(rse.getReason()).isEqualTo(ApiMessages.INVALID_CREDENTIALS);
                     });
 
-            verify(userRepository).findByUsername(USERNAME);
+            verify(userRepository).findWithCompanyById(USER_ID);
         }
 
         @Test
@@ -205,7 +205,7 @@ class AuthServiceTest {
             // GIVEN
             User inactiveUser = TestFixtures.user(
                     USER_ID, TestFixtures.activeCompany(), false);
-            when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(inactiveUser));
+            when(userRepository.findWithCompanyById(USER_ID)).thenReturn(Optional.of(inactiveUser));
 
             // WHEN & THEN
             assertThatThrownBy(() -> authService.getCurrentUser(principal))
@@ -216,7 +216,7 @@ class AuthServiceTest {
                         assertThat(rse.getReason()).isEqualTo(ApiMessages.ACCOUNT_OR_COMPANY_INACTIVE);
                     });
 
-            verify(userRepository).findByUsername(USERNAME);
+            verify(userRepository).findWithCompanyById(USER_ID);
         }
 
         @Test
@@ -224,7 +224,7 @@ class AuthServiceTest {
             // GIVEN
             Company inactiveCompany = TestFixtures.company(COMPANY_ID, false);
             User userOfInactiveCompany = TestFixtures.user(USER_ID, inactiveCompany, true);
-            when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(userOfInactiveCompany));
+            when(userRepository.findWithCompanyById(USER_ID)).thenReturn(Optional.of(userOfInactiveCompany));
 
             // WHEN & THEN
             assertThatThrownBy(() -> authService.getCurrentUser(principal))
@@ -235,7 +235,7 @@ class AuthServiceTest {
                         assertThat(rse.getReason()).isEqualTo(ApiMessages.ACCOUNT_OR_COMPANY_INACTIVE);
                     });
 
-            verify(userRepository).findByUsername(USERNAME);
+            verify(userRepository).findWithCompanyById(USER_ID);
         }
     }
 
